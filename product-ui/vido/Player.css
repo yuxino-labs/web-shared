@@ -1,0 +1,319 @@
+/* Keep the rail clear of native captions and the bottom line of recorded UI. */
+.vido {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  container-type: inline-size;
+  color-scheme: dark;
+  background: #0c0d12;
+  color: white;
+  min-width: 0;
+  border-radius: 14px;
+  line-height: 1;
+  --vido-bar: 60px;
+}
+.vido[data-vido-state] {
+  padding-bottom: var(--vido-space, var(--vido-bar));
+}
+.vido .vido-surface {
+  position: relative;
+}
+.vido .vido-surface video {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  background: #0c0d12;
+  border-radius: 0;
+}
+.vido[data-vido-state] video {
+  cursor: pointer;
+}
+.vido svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.vido .vido-cover {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: clamp(44px, 10cqw, 64px);
+  height: clamp(44px, 10cqw, 64px);
+  display: grid;
+  place-items: center;
+  background: #101117b5;
+  backdrop-filter: blur(12px);
+  box-shadow:
+    inset 0 0 0 1px #ffffff52,
+    0 4px 18px #10111836;
+  border-radius: 50%;
+  pointer-events: none;
+  transition: transform 0.15s ease;
+}
+.vido .vido-cover svg {
+  width: 46%;
+  height: 46%;
+  margin-left: 4%;
+}
+.vido .vido-surface:hover .vido-cover {
+  transform: scale(1.05);
+}
+.vido .vido-controls {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0 11px 5px;
+  box-sizing: border-box;
+  background: linear-gradient(#090a11c4, #07070bf5);
+  font:
+    500 13px/1 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  color: white;
+}
+.vido .vido-controls::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: min(5cqw, 26px);
+  background: linear-gradient(transparent, #090a11c4);
+  pointer-events: none;
+}
+.vido .vido-rail {
+  position: relative;
+  height: 20px;
+  margin: 0 8px;
+  display: flex;
+  align-items: center;
+}
+.vido .vido-rail::before,
+.vido .vido-rail::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+}
+.vido .vido-rail::before {
+  width: 100%;
+  height: 3px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    white var(--played),
+    #ffffff70 var(--played),
+    #ffffff70 max(var(--played), var(--buffer)),
+    #ffffff40 0
+  );
+}
+.vido .vido-rail::after {
+  width: 10px;
+  height: 10px;
+  left: var(--played);
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 5px #0005;
+}
+.vido .vido-rail input {
+  appearance: none;
+  position: absolute;
+  inset: -3px -5px;
+  width: calc(100% + 10px);
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+.vido .vido-rail input::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 26px;
+}
+.vido .vido-rail input::-moz-range-thumb {
+  width: 10px;
+  height: 26px;
+  border: 0;
+}
+.vido .vido-row {
+  display: flex;
+  align-items: center;
+  height: 35px;
+  gap: 3px;
+}
+.vido .vido-time {
+  line-height: 1.3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  margin-right: auto;
+}
+.vido .vido-row button,
+.vido .vido-rate {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  height: 35px;
+  min-width: 36px;
+  padding: 0 6px;
+  cursor: pointer;
+  border: 0;
+  border-radius: 8px;
+  color: white;
+  background: none;
+  font: inherit;
+  transition: background-color 0.16s;
+}
+.vido .vido-rate {
+  font-weight: 650;
+  min-width: 42px;
+}
+.vido .vido-rate select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  font-size: 16px;
+  cursor: pointer;
+}
+.vido .vido-row button:hover,
+.vido .vido-rate:hover {
+  background: #ffffff26;
+}
+.vido [data-vido-control="captions"][aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 2px;
+  bottom: 3px;
+  background: #fff;
+  border-radius: 3px;
+}
+.vido .vido-wait,
+.vido .film-recovery {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
+  background: #080911ac;
+  color: white;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+  padding: 10px;
+}
+.vido .vido-wait {
+  pointer-events: none;
+  background: #06070c4d;
+  text-shadow: 0 1px 4px #000;
+}
+.vido .film-recovery p {
+  margin: 0;
+}
+.vido .film-recovery div,
+.vido .film-recovery button,
+.vido .film-recovery a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.vido .film-recovery :is(a, button) {
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.vido .film-recovery button {
+  background: white;
+  color: #191920;
+}
+.vido .film-recovery a {
+  color: white;
+  text-decoration: underline;
+}
+.vido .vido-controls :focus-visible,
+.vido .vido-rate:focus-within,
+.vido .vido-rail:focus-within,
+.vido video:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+.vido .vido-rail:focus-within:not(:has(:focus-visible)) {
+  outline: none;
+}
+.vido:is(:fullscreen, :-webkit-full-screen, [data-vido-large]) {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  box-sizing: border-box;
+  background: black;
+}
+.vido:is(:fullscreen, :-webkit-full-screen, [data-vido-large]) .vido-surface,
+.vido:is(:fullscreen, :-webkit-full-screen, [data-vido-large]) .vido-surface video {
+  height: 100%;
+  max-height: none;
+  background: black;
+}
+@container (max-width:420px) {
+  .vido .vido-controls {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  .vido .vido-row {
+    gap: 0;
+  }
+  .vido .vido-row button {
+    min-width: 32px;
+  }
+  .vido .vido-rate {
+    min-width: 36px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vido .vido-cover,
+  .vido .vido-row button,
+  .vido .vido-rate {
+    transition: none;
+  }
+  .vido .vido-surface:hover .vido-cover {
+    transform: none;
+  }
+}
+
+.vido[data-vido-large] {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  margin: 0;
+  border: 0;
+  padding-inline: 0;
+  padding-top: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  box-sizing: border-box;
+  background: #000;
+  color: white;
+  overscroll-behavior: contain;
+}
+.vido[data-vido-large]::backdrop {
+  background: #000;
+}
+html:has(.vido[data-vido-large]),
+body:has(.vido[data-vido-large]) {
+  overflow: hidden;
+}

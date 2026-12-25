@@ -1,0 +1,81 @@
+{
+  "force-web": {
+    "revision": "e97a48b503d93ec9155c75a201e91a1b5f09f96a",
+    "files": {
+      "src/appearance.css": "9b5209ebdc7546c72e53033deb3a6c34473a0d0682fcf511e5c9db0b15978115",
+      "public/appearance.js": "eaf1dbc57d99086a34063a973c644bd53f03f62b18b06c11f46e86a50506d2f2",
+      "src/family.css": "2284b0ece7d9f8f5dd49f763d4d32e6e2cc9eda00b9f876d6f61fe4bb267098e",
+      "index.html#first-paint": "4dc501d66cd78903b81b1a53459d0432939728c537bbe9ffab55ab81521cb352"
+    }
+  },
+  "fuwa-web": {
+    "revision": "9f943f20091b6ca80e2c0ea4f9850aa5a067d145",
+    "files": {
+      "src/LocalePostcard.tsx": "835a2b3e8cd6cd6f78dbbdbc9b646f1fa40983e1af8068b38ffe6a07afcffea1",
+      "src/appearance.css": "9b5209ebdc7546c72e53033deb3a6c34473a0d0682fcf511e5c9db0b15978115",
+      "public/appearance.js": "eaf1dbc57d99086a34063a973c644bd53f03f62b18b06c11f46e86a50506d2f2",
+      "src/family.css": "2284b0ece7d9f8f5dd49f763d4d32e6e2cc9eda00b9f876d6f61fe4bb267098e",
+      "src/postcard.css": "12c7ddba6b87b01b54e5fa19e15d2928d3c5bc2754681bc9e2dabc08da195999",
+      "src/vido/LICENSE": "9cf8fd93b49ce446af4aecac1dacecf6155623247d5fafbfb40a987a9828e559",
+      "src/vido/Player.css": "c3baaa9e48cd23aec97f6254b7934dbe9cae16100756edf2b8111e959dd4a897",
+      "src/vido/Player.tsx": "072c66255d4d7aad16acfcb1074a220aac17b9cf287cd742912098215305bcd6",
+      "src/vido/SOURCE.md": "020288f9ce1d13d27ac5345fc3bdc9cceeb01d9d2d29b9062fe7d3fd4cf1a7b9",
+      "src/vido/playback.ts": "9eec9be56ce59a0822719d1b71a2c572f869b6cb401cad8486fba2ce96368ffc",
+      "index.html#first-paint": "4dc501d66cd78903b81b1a53459d0432939728c537bbe9ffab55ab81521cb352"
+    }
+  },
+  "kiri-web": {
+    "revision": "28055d615b2e584b213fa1a4aaa3c8fdd3e26de1",
+    "files": {
+      "src/LocalePostcard.tsx": "835a2b3e8cd6cd6f78dbbdbc9b646f1fa40983e1af8068b38ffe6a07afcffea1",
+      "src/appearance.css": "b2614e045fe124359e3b6d139e2110f643098d0cdbbfc9fd634c83b5c45b921a",
+      "site-public/appearance.js": "eaf1dbc57d99086a34063a973c644bd53f03f62b18b06c11f46e86a50506d2f2",
+      "src/family.css": "2284b0ece7d9f8f5dd49f763d4d32e6e2cc9eda00b9f876d6f61fe4bb267098e",
+      "src/postcard.css": "12c7ddba6b87b01b54e5fa19e15d2928d3c5bc2754681bc9e2dabc08da195999",
+      "src/vido/LICENSE": "9cf8fd93b49ce446af4aecac1dacecf6155623247d5fafbfb40a987a9828e559",
+      "src/vido/Player.css": "c3baaa9e48cd23aec97f6254b7934dbe9cae16100756edf2b8111e959dd4a897",
+      "src/vido/Player.tsx": "072c66255d4d7aad16acfcb1074a220aac17b9cf287cd742912098215305bcd6",
+      "src/vido/SOURCE.md": "020288f9ce1d13d27ac5345fc3bdc9cceeb01d9d2d29b9062fe7d3fd4cf1a7b9",
+      "src/vido/playback.ts": "9eec9be56ce59a0822719d1b71a2c572f869b6cb401cad8486fba2ce96368ffc",
+      "index.html#first-paint": "4dc501d66cd78903b81b1a53459d0432939728c537bbe9ffab55ab81521cb352"
+    }
+  },
+  "meow-web": {
+    "revision": "e94eda23e96ae8371f82f7d9411d2f5c70f1e982",
+    "files": {
+      "src/LocalePostcard.tsx": "835a2b3e8cd6cd6f78dbbdbc9b646f1fa40983e1af8068b38ffe6a07afcffea1",
+      "src/appearance.css": "9b5209ebdc7546c72e53033deb3a6c34473a0d0682fcf511e5c9db0b15978115",
+      "public/appearance.js": "eaf1dbc57d99086a34063a973c644bd53f03f62b18b06c11f46e86a50506d2f2",
+      "src/family.css": "2284b0ece7d9f8f5dd49f763d4d32e6e2cc9eda00b9f876d6f61fe4bb267098e",
+      "src/postcard.css": "12c7ddba6b87b01b54e5fa19e15d2928d3c5bc2754681bc9e2dabc08da195999",
+      "src/vido/LICENSE": "9cf8fd93b49ce446af4aecac1dacecf6155623247d5fafbfb40a987a9828e559",
+      "src/vido/Player.css": "c3baaa9e48cd23aec97f6254b7934dbe9cae16100756edf2b8111e959dd4a897",
+      "src/vido/Player.tsx": "072c66255d4d7aad16acfcb1074a220aac17b9cf287cd742912098215305bcd6",
+      "src/vido/SOURCE.md": "020288f9ce1d13d27ac5345fc3bdc9cceeb01d9d2d29b9062fe7d3fd4cf1a7b9",
+      "src/vido/playback.ts": "9eec9be56ce59a0822719d1b71a2c572f869b6cb401cad8486fba2ce96368ffc",
+      "index.html#first-paint": "4dc501d66cd78903b81b1a53459d0432939728c537bbe9ffab55ab81521cb352"
+    }
+  },
+  "mimi-web": {
+    "revision": "86e72f157c9e9a9878621d695da2504ee7d9ecaa",
+    "files": {
+      "src/LocalePostcard.tsx": "ee86914f26ee4162eb0ccfc00feb7d5b62ce669b8f989aa80f0bc3fc41275262",
+      "src/appearance.css": "51e84ce991b00815147c2f816c6a93996f838ec45f7e171d6fa91e214b120d3f",
+      "public/appearance.js": "c246788dc309de23d251f04eb782d58181e3f6cb793e0494c2d4337d00aaea41",
+      "src/family.css": "bceb5353a2a8648a20c0cd6c309a9623cfcab1af2fe9f5a6f7c5379ee27ce604",
+      "src/postcard.css": "0d857eaa6a29d94e629d49a26731ad081279050bb1997e99274d362042685e32",
+      "index.html#first-paint": "4dc501d66cd78903b81b1a53459d0432939728c537bbe9ffab55ab81521cb352"
+    }
+  },
+  "koma": {
+    "revision": "f86ff5eec74b46b28549419639ec998c1539ddef",
+    "files": {
+      "src/client/shared/LocalePostcard.tsx": "ee86914f26ee4162eb0ccfc00feb7d5b62ce669b8f989aa80f0bc3fc41275262",
+      "src/client/shared/appearance.css": "51e84ce991b00815147c2f816c6a93996f838ec45f7e171d6fa91e214b120d3f",
+      "public/appearance.js": "c246788dc309de23d251f04eb782d58181e3f6cb793e0494c2d4337d00aaea41",
+      "src/client/styles/family.css": "dd5564dc5ecdc36b30e01f7ba8afc2a89aacee91da67d9d53c87a05b1760cf9d",
+      "src/client/shared/postcard.css": "0d857eaa6a29d94e629d49a26731ad081279050bb1997e99274d362042685e32",
+      "index.html#first-paint": "4dc501d66cd78903b81b1a53459d0432939728c537bbe9ffab55ab81521cb352"
+    }
+  }
+}

@@ -1,0 +1,155 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import { planSite, sourcesFor, synchronize } from '../scripts/sync-product-ui.mjs';
+
+const read = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+const sha = value => createHash('sha256').update(value).digest('hex');
+const sites = Object.keys(JSON.parse(read('product-ui/baseline.json')));
+const firstPaint = read('product-ui/first-paint.html');
+const firstScript = firstPaint.match(/<script>([\s\S]*?)<\/script>/)[1];
+const script = read('product-ui/appearance.js');
+const lock = 'product-ui.lock.json';
+
+function fixture(t, packages) {
+  const root = mkdtempSync(join(tmpdir(), 'web-shared-ui-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const site of packages) {
+    const dir = join(root, site);
+    const write = (path, value) => {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), value);
+    };
+    write('package.json', JSON.stringify({ name: site }));
+    const paths = sourcesFor(site);
+    const files = {};
+    for (const [name, path] of Object.entries(paths)) {
+      const data = read('product-ui/' + name);
+      write(path, data);
+      files[path] = sha(data);
+    }
+    const html = '<head>\n    <meta name="theme-color" content="#fcfcfa" />\n' +
+      '    <script src="%BASE_URL%appearance.js"></script>\n' +
+      '    <link rel="stylesheet" href="/' + paths['appearance.css'] + '" />\n</head>\n<main>Site content</main>\n';
+    write('index.html', html);
+    if (site === 'koma') {
+      files['index.html#first-paint'] = sha('\n    ');
+      write(lock, JSON.stringify({ schema: 1, site, files }));
+    }
+  }
+  return root;
+}
+const cli = (root, ...args) => spawnSync(process.execPath,
+  ['scripts/sync-product-ui.mjs', '--root', root, ...args], { encoding: 'utf8' });
+
+test('six pinned consumers can sync without packages, network, or a running server', t => {
+  assert.equal(sites.length, 6);
+  const root = fixture(t, sites);
+  assert.equal(cli(root).status, 0);
+  assert.equal(cli(root, '--check').status, 1);
+  assert.equal(existsSync(join(root, 'force-web', lock)), false);
+  const write = cli(root, '--write');
+  assert.equal(write.status, 0, write.stderr);
+  const check = cli(root, '--check');
+  assert.equal(check.status, 0, check.stderr);
+  for (const site of sites) {
+    const dir = join(root, site);
+    const paths = sourcesFor(site);
+    const html = read(join(dir, 'index.html'));
+    assert.match(html, /<main>Site content<\/main>/);
+    assert.equal(html.split(firstPaint.trimEnd()).length, 2);
+    assert.ok(html.indexOf(firstPaint) < html.indexOf('appearance.js'));
+    const css = read(join(dir, paths['family.css']));
+    assert.match(css, /--brand-size: 38px;/);
+    assert.match(css, /@media \(max-width: 840px\)[\s\S]+?--brand-size: 34px;/);
+    assert.match(css, /footer :is\(.+\) > img \{\s+width: 34px;\s+height: 34px;/);
+    assert.equal(css.includes('.app-shell.companion-ui.workspace-ui'), site === 'koma');
+    assert.equal(css.includes('--stroke-color: #f6ba94'), site === 'koma');
+    assert.equal(paths['appearance.js'].startsWith('site-public/'), site === 'kiri-web');
+    assert.equal('LocalePostcard.tsx' in paths, site !== 'force-web');
+    assert.equal('vido/Player.tsx' in paths, ['fuwa-web', 'kiri-web', 'meow-web'].includes(site));
+    assert.deepEqual(planSite(dir, site).changes, []);
+  }
+});
+
+test('a local edit aborts the whole batch before any site changes', t => {
+  const root = fixture(t, sites);
+  const file = join(root, 'koma/src/client/shared/postcard.css');
+  writeFileSync(file, '/* my work */');
+  const result = cli(root, '--write');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /local edits.+postcard.css/);
+  assert.equal(existsSync(join(root, 'force-web', lock)), false);
+  assert.equal(read(file), '/* my work */');
+  assert.equal(cli(root, '--only', 'force-web', '--write').status, 0);
+  assert.equal(cli(root, '--only', 'force-web', '--check').status, 0);
+  assert.equal(cli(root, '--only', 'unrelated', '--write').status, 1);
+});
+
+test('preserves unrelated HTML and rejects a changed startup sequence', t => {
+  const root = fixture(t, ['force-web']);
+  const dir = join(root, 'force-web');
+  synchronize([planSite(dir, 'force-web')]);
+  const html = join(dir, 'index.html');
+  writeFileSync(html, read(html).replace('Site content', 'Independent local text'));
+  assert.deepEqual(planSite(dir, 'force-web').changes, []);
+  writeFileSync(html, read(html).replace('<script src=', '<script async src='));
+  assert.throws(() => planSite(dir, 'force-web'), /synchronous/);
+});
+
+test('refuses replaced files, including symlinks, between review and writing', t => {
+  const dir = join(fixture(t, ['force-web']), 'force-web');
+  const plans = [planSite(dir, 'force-web')];
+  const html = join(dir, 'index.html');
+  writeFileSync(html, 'Uncommitted local page');
+  assert.throws(() => synchronize(plans), /Changed while planning/);
+  assert.equal(read(html), 'Uncommitted local page');
+  if (process.platform !== 'win32') {
+    rmSync(html);
+    symlinkSync(join(dir, 'package.json'), html);
+    assert.throws(() => synchronize(plans), /regular file/);
+  }
+});
+
+test('first paint and hydrated theme agree for saved choices, OS changes and blocked storage', () => {
+  class Target { closest(name) { return name === '.theme-toggle' ? this : null; } }
+  for (const saved of ['dark', 'light', null, 'invalid', 'blocked']) {
+    for (const dark of [false, true]) {
+      const handlers = {};
+      const on = (event, fn) => { handlers[event] = fn; };
+      const meta = {};
+      const root = { dataset: {} };
+      let preference = saved;
+      const system = { matches: dark, addEventListener: on };
+      const context = {
+        document: { documentElement: root, querySelector: () => meta, addEventListener: on },
+        Element: Target, matchMedia: () => system, addEventListener: on,
+        localStorage: {
+          getItem() { if (saved === 'blocked') throw Error('blocked'); return preference; },
+          setItem(key, value) { if (saved === 'blocked') throw Error('blocked'); preference = value; },
+        },
+      };
+      const choice = saved === 'dark' || (saved !== 'light' && dark);
+      function expectTheme(night) {
+        assert.equal(root.dataset.theme, night ? 'dark' : 'light');
+        assert.equal(meta.content, night ? '#161817' : '#fcfcfa');
+      }
+      runInNewContext(firstScript, context);
+      expectTheme(choice);
+      runInNewContext(script, context);
+      expectTheme(choice);
+      handlers.click({ target: new Target() });
+      expectTheme(!choice);
+      system.matches = choice;
+      handlers.change();
+      expectTheme(!choice);
+      handlers.storage({ key: 'appearance', newValue: null });
+      expectTheme(choice);
+    }
+  }
+});

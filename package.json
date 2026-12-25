@@ -21,6 +21,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs && node scripts/build-region-runtime.mjs",
     "build:language": "node scripts/build-region-runtime.mjs",
+    "ui:sync": "node scripts/sync-product-ui.mjs --write",
+    "ui:check": "node scripts/sync-product-ui.mjs --check",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "clean": "rm -rf dist",
     "prepare": "npm run build"

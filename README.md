@@ -1,6 +1,20 @@
 # web-shared
 
-ele、nichijou 等 yuxino 项目共用的角色选择组件，以及网站的中英文默认语言逻辑。项目通过 Git 依赖或固定提交的源码包接入。
+这里维护产品官网共用的界面、ele 和 nichijou 等项目的角色选择组件，以及网站的中英文默认语言逻辑。
+
+## 产品官网
+
+在 [product-ui](product-ui/) 改一次布局、主题、语言插画或播放器，再把改动同步到要升级的官网。各站保留自己的文件和版本，仍可单独构建和回滚。
+
+当六个官网仓库与本仓库位于同一目录时，在本仓库运行以下命令。第一条只列出差异。
+
+```sh
+node scripts/sync-product-ui.mjs
+npm run ui:sync
+npm run ui:check
+```
+
+只升级一个站点、指定工作树目录或处理本地差异，见[官网界面同步说明](docs/product-ui.md)。
 
 ## 角色选择
 

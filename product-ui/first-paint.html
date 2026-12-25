@@ -1,0 +1,24 @@
+    <meta name="color-scheme" content="light dark" />
+    <style>
+      html[data-theme="light"] {
+        color-scheme: light;
+        background-color: #fcfcfa;
+      }
+      html[data-theme="dark"] {
+        color-scheme: dark;
+        background-color: #161817;
+      }
+    </style>
+    <script>
+      (() => {
+        let dark = matchMedia("(prefers-color-scheme: dark)").matches;
+        try {
+          const saved = localStorage.getItem("appearance");
+          if (saved === "light" || saved === "dark") dark = saved === "dark";
+        } catch {
+          /* Storage is optional. */
+        }
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        document.querySelector('meta[name="theme-color"]').content = dark ? "#161817" : "#fcfcfa";
+      })();
+    </script>
