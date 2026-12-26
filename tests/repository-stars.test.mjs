@@ -172,6 +172,23 @@ test('a source without a fallback bounds JSON decoding to five seconds and retri
   assert.ok(f.calls.every(call => call.source === 'api.github.com'));
 });
 
+test('a late exact response does not earn the five-minute success window', async t => {
+  const f = fixture(t, [github(4), github(5)]);
+  f.mount();
+  // A busy main thread can resume the response before its overdue timeout runs.
+  t.mock.timers.setTime(initial + 5_001);
+  await flush();
+  assert.equal(f.calls[0].init.signal.aborted, false);
+  assert.equal(f.count(), null);
+  f.advance(29_999);
+  f.send('focus');
+  assert.equal(f.calls.length, 1);
+  f.advance(1);
+  f.send('focus');
+  await flush();
+  assert.deepEqual(f.updates, [5]);
+});
+
 test('a slow primary leaves 1.5 seconds for an opt-in badge and cannot overwrite it later', async t => {
   let resolve;
   const pending = new Promise(done => { resolve = done; });
