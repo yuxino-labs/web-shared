@@ -214,3 +214,16 @@ test('SSR, hydration, repeated mounts, offline, focus restore and expiry make no
   unmount();
   assert.equal(requests, 0);
 });
+
+test('verified snapshots work without Object.hasOwn in older browsers', async () => {
+  const snapshot = await publisher().run();
+  let read;
+  const previous = Object.hasOwn;
+  try {
+    Object.hasOwn = undefined;
+    read = readRepositoryRelease(mimi, snapshot);
+  } finally {
+    Object.hasOwn = previous;
+  }
+  assert.deepEqual(read, snapshot);
+});

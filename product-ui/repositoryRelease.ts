@@ -61,7 +61,7 @@ export function readRepositoryRelease<Key extends string>(
   const verified: [string, ReleaseAsset][] = [];
   for (const [key, name] of names) {
     const file = assets[key];
-    if (!Object.hasOwn(assets, key) || !object(file) || file.name !== name ||
+    if (!Object.prototype.hasOwnProperty.call(assets, key) || !object(file) || file.name !== name ||
         typeof file.size !== "number" || !Number.isSafeInteger(file.size) || file.size <= 0 ||
         !official(repository, tag, name, file.url)) return null;
     verified.push([key, Object.freeze({ name, url: file.url, size: file.size })]);

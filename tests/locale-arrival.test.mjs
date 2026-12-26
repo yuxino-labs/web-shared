@@ -203,3 +203,19 @@ test("no external artwork, motion opt-in only and no input interception", () => 
   assert.match(css, /safe-area-inset-bottom/);
   assert.doesNotMatch(css.split("@media (prefers-reduced-motion: no-preference)")[0], /animation:/);
 });
+
+test("manual changes still normalize all language segments without String.replaceAll", t => {
+  const p = page(t);
+  const previous = String.prototype.replaceAll;
+  try {
+    String.prototype.replaceAll = undefined;
+    markLocaleChoice(click, { current: "zh_Hans_CN", locale: "ZH-hans-CN" });
+    assert.equal(p.timers.size, 0);
+    markLocaleChoice(click, { current: "en", locale: "zh_Hant_TW" });
+    confirmLocaleArrival(() => ({ locale: "zh-Hant-TW", label: "繁體中文" }));
+    p.frame();
+  } finally {
+    String.prototype.replaceAll = previous;
+  }
+  assert.equal(p.status.children[0].textContent, "繁體中文");
+});
