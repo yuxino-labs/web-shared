@@ -33,21 +33,42 @@ Koe 从 `515d5a5` 开始接入。该版本还没有共用文件，首次同步�
 
 ## 单独接入 GitHub Star
 
-[Star 数据源](../product-ui/repositoryStars.ts) 由 `mimi-web`、`tick-web`、`pyfl-web` 和 `viva-web` 分别选择接入。只同步数据源和它的锁项。首次接入必须显式选站。
+上表七站和 `tick-web`、`pyfl-web`、`viva-web`、`vido-web` 可选用同一套页头。一次同步链接、样式和[数据源](../product-ui/repositoryStars.ts)，每份文件的摘要都写入站点锁。Koma 的目录为 `src/client/shared/`，其余为 `src/`。Kiri 和 Force 已有自己的同名模块，共享数据源在这两站命名为 `productStars.ts`，保留原文件。
 
 ```sh
 node scripts/sync-product-ui.mjs --root .. --only mimi-web --stars-only --write
 node scripts/sync-product-ui.mjs --root .. --only mimi-web --stars-only --check
 ```
 
-每个仓库在页面模块中创建一次数据源，供不同语言和组件复用。默认只请求 GitHub。Mimi 保留已有的 Shields 后备，缩写数字始终标注约数。继续用站点自己的链接和文案，服务端渲染和没有有效数据时只显示 GitHub。
+页面模块创建一次数据源，语言切换复用。接入点用本站包名选公开仓库，传入本地化的无障碍名称。停用旧的星数请求、首屏替换脚本和窄屏隐藏数字的规则。原有下载版本、署名等请求需要分别核对。同步检查只校验文件，不会代替站点接线和浏览器验收。
 
-```ts
-const stars = createRepositoryStars("yuxino/mimi", { shields: true });
-const useStars = () => useSyncExternalStore(stars.subscribe, stars.getSnapshot, stars.getServerSnapshot);
+```tsx
+import { createRepositoryStars, starRepositories } from "./repositoryStars";
+import { RepositoryStarLink } from "./RepositoryLink";
+import "./repository-link.css";
+
+const stars = createRepositoryStars(starRepositories["mimi-web"], { shields: true });
+
+export function HeaderStars({ language, label }: { language: string; label: string }) {
+  return <RepositoryStarLink source={stars} language={language} label={label} />;
+}
 ```
 
-回到前台、恢复网络或从前进后退缓存恢复时，按需检查。精确值在五分钟内复用，十五分钟后移除。请求只在可见页面启动，超时覆盖响应体，后备共享五秒总时长。切换语言时，同源标签页的 `sessionStorage` 只按仓库和来源记录下一次允许请求的时刻。禁用存储时仅在当前文档内退避。星数始终只在内存里。
+静态站用相同组件生成 HTML。客户端仅从数据模块导入 `bindRepositoryStars(anchor, stars, language, label)`，保留两个内联图标，只更新数字和辅助说明。卸载或原地换语言时调用它返回的解绑函数。链接目标必须与数据源对应。可选的构建步骤调用 `await readRepositoryStarSnapshot("mimi-web")` 一次，把有效结果传给 `{ snapshot }`。失败时保留原核对时间，不能把构建时间写成查询时间。
+
+- 一般情况下，每个可见页面三分钟内发一次 [Shields 动态 JSON](https://shields.io/badges/dynamic-json-badge) 请求。仓库名和查询字段固定。浏览器不直接访问 GitHub API，不带凭据、页面路径或用户输入。第三方仍能看到站点来源和网络地址。只在允许该域的公开页接入，编辑器和私密页保留普通 GitHub 链接。
+- 零是有效值。核对时间记录收到有效响应的时刻，上游另有缓存。精确值在三分钟后标为过期，以点线及标题时间提示，满一天移除。同源标签页用 `sessionStorage` 复用精确值与冷却期限，禁用时退回内存。页面隐藏、离线或已卸载时不拉取，回前台、联网或历史恢复时再判断。
+- 一次刷新总计最多五秒。缺少可用精确值且开启 `shields` 时，主查询失败才尝试一次普通徽章。缩写始终带 `≈`，不会覆盖精确值。限流按可见的 `Retry-After` 和重置时间取较晚者，403 或 429 缺少期限时至少等一分钟。未知值显示短横，图标和仓库链接不消失。
+- 在 320、342、375 和 390 像素宽度核对五位数、RTL、长品牌、返回与键盘焦点。预留单行图标、星形、数字和至少 44 像素触摸高度。空间紧张时优先收起重复副标题和多余间距，保留主操作与当前语言。
+
+## 单独接入语言反馈
+
+同一批站点可单独同步 [语言反馈](locale-arrival.md) 的脚本与样式。两份文件一起校验。全量升级只维护已选择接入的反馈模块。各站原有链接、路由和选中项仍由站点维护。
+
+```sh
+node scripts/sync-product-ui.mjs --root .. --only koma --locale-only --write
+node scripts/sync-product-ui.mjs --root .. --only koma --locale-only --check
+```
 
 ## 单独接入产品图标
 
@@ -67,7 +88,7 @@ node scripts/sync-product-ui.mjs --root .. --icons-only --only viva-web --check
 
 - [family.css](../product-ui/family.css) 定义页头、主标题、按钮、首屏高度和响应式布局。按 Hachime 的图标外框，桌面页头 38px，宽度不超过 840px 时 34px，页脚 34px。站点负责图片留白、产品名和产品色。Koma 的根变量限定在工作区外壳中。
 - [first-paint.html](../product-ui/first-paint.html) 在加载外部脚本前按手选偏好或系统主题设置背景和浏览器主题色。[appearance.js](../product-ui/appearance.js) 接管切换、跨标签同步和减少动效偏好，[appearance.css](../product-ui/appearance.css) 提供按钮样式与浅色、深色控件。同步只编辑 `index.html` 中 `theme-color` 和阻塞式 `appearance.js` 之间的片段。主题脚本需在首个外部样式表之前，站点的内容安全策略应允许该首帧片段。
-- [RepositoryLink.ts](../product-ui/RepositoryLink.ts) 和 [repository-link.css](../product-ui/repository-link.css) 提供各站共用的 GitHub 入口，点图标或星数都打开项目仓库。站点负责传入本地化的准确星数、无障碍名称和核对日期。Force 构建时渲染同一组件。同步到旧检出时先将这两个文件原样放到 `src/`，Koma 放到 `src/client/shared/`。
+- [RepositoryLink.ts](../product-ui/RepositoryLink.ts) 和 [repository-link.css](../product-ui/repository-link.css) 提供各站共用的 GitHub 入口，点图标或星数都打开项目仓库。普通静态链接继续使用 `RepositoryLink`，带自动计数的页头统一使用 `RepositoryStarLink`。
 - [LocalePostcard.tsx](../product-ui/LocalePostcard.tsx) 和 [postcard.css](../product-ui/postcard.css) 提供语言菜单插画。站点负责传入当前语言、面板类名和带 `lang` 的语言链接。指针和键盘焦点都能预览，静态双语页面可传入 `staticAlternative`。19 个语种各有一幅地标插画。新增语言时在 `Landmark` 中画出单独的轮廓，并补充 [渲染测试](../tests/postcard.test.mjs)。
 - [vido](../product-ui/vido/) 存放 Fuwa、Kiri、Koe 和 Hachime 共用的 React 播放器、样式、播放逻辑、[来源](../product-ui/vido/SOURCE.md)和 [MIT 许可证](../product-ui/vido/LICENSE)。媒体文件、字幕、按钮翻译和视频章节由各站维护。Koma 的播放逻辑与登录态和时间轴相关，单独维护。
 

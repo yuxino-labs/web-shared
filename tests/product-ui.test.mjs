@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { runInNewContext } from 'node:vm';
+import { starRepositories } from '../product-ui/repositoryStars.ts';
 import { planSite, sourcesFor, synchronize } from '../scripts/sync-product-ui.mjs';
 
 const read = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
@@ -122,7 +123,7 @@ test('Star sync requires a named site and never updates an icon or another consu
   assert.equal(cli(root, ...site, '--write').status, 0);
   assert.equal(existsSync(stars), false);
   assert.notEqual(cli(root, '--stars-only', '--write').status, 0);
-  assert.notEqual(cli(root, '--only', 'force-web', '--stars-only', '--write').status, 0);
+  assert.notEqual(cli(root, '--only', 'osu-web', '--stars-only', '--write').status, 0);
   assert.notEqual(cli(root, ...site, '--stars-only', '--icons-only', '--write').status, 0);
   assert.equal(cli(root, ...site, '--icons-only', '--write').status, 0);
   const before = JSON.parse(read(join(folder, lock)));
@@ -143,7 +144,7 @@ test('Star sync requires a named site and never updates an icon or another consu
   assert.equal(read(stars), '// work in progress');
 });
 
-test('sites that only adopt the Star source can opt in independently of the full UI', t => {
+test('sites can opt in to the live Star bundle independently of the full UI', t => {
   const root = fixture(t, []);
   for (const site of ['tick-web', 'viva-web', 'pyfl-web']) {
     const folder = join(root, site);
@@ -157,7 +158,7 @@ test('sites that only adopt the Star source can opt in independently of the full
     rmSync(stars);
     assert.equal(cli(root, ...args, '--write').status, 0);
     assert.equal(cli(root, ...args, '--check').status, 0);
-    assert.deepEqual(Object.keys(JSON.parse(read(join(folder, lock))).files), ['src/repositoryStars.ts']);
+    assert.deepEqual(Object.keys(JSON.parse(read(join(folder, lock))).files), ['src/repositoryStars.ts', 'src/RepositoryLink.ts', 'src/repository-link.css']);
   }
 });
 
@@ -287,4 +288,79 @@ test('first paint and hydrated theme agree for saved choices, OS changes and blo
       expectTheme(choice);
     }
   }
+});
+
+test('all named public sites receive identical Stars and an independent optional locale pair', t => {
+  const root = fixture(t, sites);
+  const targets = Object.keys(starRepositories);
+  assert.deepEqual(targets.slice().sort(), [...sites, 'viva-web', 'tick-web', 'pyfl-web', 'vido-web'].sort());
+  const folders = targets.map(site => {
+    const folder = join(root, site);
+    const src = site === 'koma' ? 'src/client/shared/' : 'src/';
+    if (!sites.includes(site)) {
+      mkdirSync(join(folder, src), { recursive: true });
+      writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: site }));
+    }
+    const separate = ['kiri-web', 'force-web'].includes(site);
+    if (separate) writeFileSync(join(folder, src, 'repositoryStars.ts'), '// site-owned');
+    return { folder, src, separate, site };
+  });
+  const args = targets.flatMap(name => ['--only', name]);
+  const run = (...opts) => cli(root, ...args, ...opts);
+  assert.notEqual(cli(root, '--locale-only', '--write').status, 0);
+  assert.notEqual(run('--stars-only', '--locale-only', '--write').status, 0);
+  assert.notEqual(run('--stars-only', '--check').status, 0);
+  assert.equal(run('--stars-only', '--write').status, 0);
+  assert.equal(run('--stars-only', '--check').status, 0);
+  for (const { folder, src, separate } of folders) {
+    assert.equal(existsSync(join(folder, src, 'localeArrival.ts')), false);
+    const data = separate ? 'productStars.ts' : 'repositoryStars.ts';
+    if (separate) assert.equal(read(join(folder, src, 'repositoryStars.ts')), '// site-owned');
+    for (const file of ['RepositoryLink.ts', 'repository-link.css', data]) {
+      const expected = read('product-ui/' + (file === data ? 'repositoryStars.ts' : file));
+      assert.equal(read(join(folder, src, file)), expected);
+      assert.equal(JSON.parse(read(join(folder, lock))).files[src + file], sha(expected));
+    }
+  }
+  assert.notEqual(run('--locale-only', '--check').status, 0);
+  assert.equal(run('--locale-only', '--write').status, 0);
+  assert.equal(run('--locale-only', '--check').status, 0);
+  assert.equal(run('--stars-only', '--check').status, 0);
+  for (const { folder, src } of folders) {
+    for (const file of ['localeArrival.ts', 'locale-arrival.css']) {
+      const expected = read('product-ui/' + file);
+      assert.equal(read(join(folder, src, file)), expected);
+      assert.equal(JSON.parse(read(join(folder, lock))).files[src + file], sha(expected));
+    }
+  }
+  // A full upgrade retains opt-ins and either selective check ignores the other bundle.
+  const first = folders.find(item => item.site === 'mimi-web');
+  const full = ['--only', first.site];
+  assert.equal(cli(root, ...full, '--write').status, 0);
+  assert.equal(run('--locale-only', '--check').status, 0);
+  const changed = join(first.folder, first.src, 'repository-link.css');
+  const css = read(changed);
+  writeFileSync(changed, '/* brand edit */');
+  assert.notEqual(run('--stars-only', '--write').status, 0);
+  assert.equal(read(changed), '/* brand edit */');
+  assert.equal(run('--locale-only', '--check').status, 0);
+  writeFileSync(changed, css);
+  writeFileSync(join(first.folder, first.src, 'locale-arrival.css'), '/* edit */');
+  assert.notEqual(run('--locale-only', '--check').status, 0);
+  assert.notEqual(cli(root, ...full, '--write').status, 0);
+  assert.equal(run('--stars-only', '--check').status, 0);
+});
+
+test('one conflicting locale file or invalid consumer lock aborts the entire batch', t => {
+  const root = fixture(t, ['kiri-web', 'force-web']);
+  const args = ['--only', 'kiri-web', '--only', 'force-web', '--locale-only', '--write'];
+  const conflict = join(root, 'force-web', 'src', 'localeArrival.ts');
+  writeFileSync(conflict, '// owned');
+  assert.notEqual(cli(root, ...args).status, 0);
+  assert.equal(read(conflict), '// owned');
+  assert.equal(existsSync(join(root, 'kiri-web', 'src', 'localeArrival.ts')), false);
+  rmSync(conflict);
+  writeFileSync(join(root, 'force-web', lock), '{"schema":2,"site":"force-web","files":{}}');
+  assert.notEqual(cli(root, ...args).status, 0);
+  assert.equal(existsSync(join(root, 'kiri-web', 'src', 'locale-arrival.css')), false);
 });
