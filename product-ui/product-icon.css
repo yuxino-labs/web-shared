@@ -1,0 +1,23 @@
+/* The asset includes its own optical padding. Leave portraits and legacy icons alone. */
+:is(header, .family-bar, .scenario-utility, footer)
+  :is(.family-brand, .brand, .site-brand, .brand-icon, .logo, .wordmark, .footer-brand)
+  > img[data-product-icon] {
+  width: var(--product-icon-size, 38px);
+  height: var(--product-icon-size, 38px);
+  display: block;
+  flex: none;
+  padding: 0;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 30%;
+  clip-path: none;
+  transform: none;
+}
+footer img[data-product-icon] {
+  --product-icon-size: 34px;
+}
+@media (max-width: 840px) {
+  img[data-product-icon] {
+    --product-icon-size: 34px;
+  }
+}

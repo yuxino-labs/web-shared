@@ -47,6 +47,72 @@ function fixture(t, packages) {
 const cli = (root, ...args) => spawnSync(process.execPath,
   ['scripts/sync-product-ui.mjs', '--root', root, ...args], { encoding: 'utf8' });
 
+test('icons are opt-in and do not rewrite divergent language or media files', t => {
+  const root = fixture(t, ['koe-web']);
+  const folder = join(root, 'koe-web');
+  const site = ['--only', 'koe-web'];
+  const args = ['--icons-only', ...site];
+  const icon = 'src/product-icon.css';
+  assert.equal(cli(root, ...site, '--write').status, 0);
+  assert.equal(existsSync(join(folder, icon)), false);
+  assert.notEqual(cli(root, '--icons-only', '--write').status, 0);
+  const before = JSON.parse(read(join(folder, lock)));
+  const postcard = join(folder, 'src/postcard.css');
+  const original = read(postcard);
+  writeFileSync(postcard, '/* site work in progress */');
+  assert.equal(cli(root, ...args, '--write').status, 0);
+  assert.equal(read(postcard), '/* site work in progress */');
+  assert.equal(read(join(folder, icon)), read('product-ui/product-icon.css'));
+  before.files[icon] = sha(read('product-ui/product-icon.css'));
+  assert.deepEqual(JSON.parse(read(join(folder, lock))), before);
+  assert.equal(cli(root, ...args, '--check').status, 0);
+  assert.notEqual(cli(root, ...site, '--write').status, 0);
+  writeFileSync(postcard, original);
+  assert.equal(cli(root, ...site, '--check').status, 0);
+  writeFileSync(join(folder, icon), '/* keep my work */');
+  assert.notEqual(cli(root, ...args, '--write').status, 0);
+  assert.equal(read(join(folder, icon)), '/* keep my work */');
+});
+
+test('first icon-only sync preserves the initial baseline for a later full upgrade', t => {
+  const root = fixture(t, ['force-web']);
+  const folder = join(root, 'force-web');
+  const site = ['--only', 'force-web'];
+  const initial = JSON.parse(read('product-ui/baseline.json'))['force-web'].files;
+  assert.equal(existsSync(join(folder, lock)), false);
+  assert.equal(sha('\n    '), initial['index.html#first-paint']);
+  const original = read(join(folder, 'index.html'));
+  assert.equal(cli(root, ...site, '--icons-only', '--write').status, 0);
+  assert.equal(read(join(folder, 'index.html')), original);
+  assert.deepEqual(JSON.parse(read(join(folder, lock))).files, {
+    ...initial,
+    'src/product-icon.css': sha(read('product-ui/product-icon.css')),
+  });
+  assert.equal(cli(root, ...site, '--write').status, 0);
+  assert.notEqual(read(join(folder, 'index.html')), original);
+  assert.equal(cli(root, ...site, '--check').status, 0);
+});
+
+test('standalone icon sync checks the site name and protects pre-existing files', t => {
+  const root = fixture(t, []);
+  const folder = join(root, 'viva-web');
+  const args = ['--only', 'viva-web', '--icons-only', '--write'];
+  mkdirSync(join(folder, 'src'), { recursive: true });
+  writeFileSync(join(folder, 'package.json'), '{"name":"other"}');
+  assert.notEqual(cli(root, ...args).status, 0);
+  writeFileSync(join(folder, 'package.json'), '{"name":"viva-web"}');
+  const icon = join(folder, 'src/product-icon.css');
+  writeFileSync(icon, '/* untracked */');
+  assert.notEqual(cli(root, ...args).status, 0);
+  assert.equal(read(icon), '/* untracked */');
+  rmSync(icon);
+  assert.equal(cli(root, ...args).status, 0);
+  assert.equal(read(icon), read('product-ui/product-icon.css'));
+  assert.deepEqual(Object.keys(JSON.parse(read(join(folder, lock))).files), ['src/product-icon.css']);
+  assert.notEqual(cli(root, '--only', 'viva-web', '--write').status, 0);
+  assert.equal(cli(root, '--only', 'viva-web', '--icons-only', '--check').status, 0);
+});
+
 test('seven pinned consumers can sync without packages, network, or a running server', t => {
   assert.equal(sites.length, 7);
   const root = fixture(t, sites);
