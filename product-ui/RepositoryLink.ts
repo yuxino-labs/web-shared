@@ -9,7 +9,8 @@ const star =
 
 interface Props {
   href: string;
-  count: string;
+  /** Omit when a count is unavailable. The repository link still works. */
+  count?: string | null;
   label: string;
   title: string;
   eventName?: string;
@@ -33,15 +34,17 @@ export function RepositoryLink({ href, count, label, title, eventName }: Props) 
       { "aria-hidden": true, width: 19, height: 19, viewBox: "0 0 24 24", fill: "currentColor" },
       h("path", { d: mark }),
     ),
-    h(
-      "span",
-      { className: "star-count", "aria-hidden": true },
-      h(
-        "svg",
-        { width: 14, height: 14, viewBox: "0 0 24 24", fill: "currentColor" },
-        h("path", { d: star }),
-      ),
-      h("span", { "data-star-count": "" }, count),
-    ),
+    count
+      ? h(
+          "span",
+          { className: "star-count", "aria-hidden": true },
+          h(
+            "svg",
+            { width: 14, height: 14, viewBox: "0 0 24 24", fill: "currentColor" },
+            h("path", { d: star }),
+          ),
+          h("span", { "data-star-count": "" }, count),
+        )
+      : h("span", { className: "repository-name", "aria-hidden": true }, "GitHub"),
   );
 }

@@ -27,3 +27,20 @@ test('one accessible repository target keeps the two inline icons and the exact 
     assert.doesNotMatch(html, /data-meow-event|<img/);
   }
 });
+
+test('an unavailable count shows an accessible GitHub link without a stale number or star glyph', () => {
+  for (const count of [null, undefined, '']) {
+    const href = 'https://github.com/yuxino/Mimi';
+    const label = 'Source on GitHub';
+    const html = renderToStaticMarkup(createElement(RepositoryLink, {
+      href, label, count, title: label, eventName: 'github-header',
+    }));
+    assert.equal(html.match(/<a /g)?.length, 1);
+    assert.equal(html.match(/<svg /g)?.length, 1);
+    assert.ok(html.includes('href="' + href + '"'));
+    assert.ok(html.includes('aria-label="' + label + '"'));
+    assert.ok(html.includes('data-meow-event="github-header"'));
+    assert.ok(html.includes('>GitHub</span>'));
+    assert.doesNotMatch(html, /star-count|<img/);
+  }
+});
