@@ -31,6 +31,20 @@ npm run ui:check -- --root ..
 
 Koe 从 `515d5a5` 开始接入。该版本还没有共用文件，首次同步前用 `web-shared` 的 `5fe1612` 准备文件并在页面中留出首帧脚本位置。后续同步使用站点提交的 `product-ui.lock.json`。
 
+## 单独接入产品图标
+
+[图标样式](../product-ui/product-icon.css) 只应用于标记了 `data-product-icon` 的品牌图片。页头 38px，视口不超过 840px 时为 34px，页脚固定 34px。白底和 30% 圆角与网站用的方图一致。图内已有留白，网页不再缩放或裁圆。
+
+可以在上表中的站点，以及 `viva-web`、`tick-web`、`vido-web`、`pyfl-web`、`osu-web` 单独同步图标样式。必须明确指定 `--only`。第一次同步只新增样式和对应的锁文件记录，保留其他文件的原有校验值。已接入的站点在常规全量同步时也会检查该样式。
+
+```sh
+node scripts/sync-product-ui.mjs --root .. --icons-only --only viva-web
+node scripts/sync-product-ui.mjs --root .. --icons-only --only viva-web --write
+node scripts/sync-product-ui.mjs --root .. --icons-only --only viva-web --check
+```
+
+在站点的客户端入口引入 `src/product-icon.css`，Koma 用 `src/client/styles/product-icon.css`。将经核对的 192 × 192 PNG 放到站点公开目录中的 `brand/product-icon.png`，由站点原有的资源路径函数生成网址。只在导航和页脚的品牌图片上添加该属性。没有图标的文字标识可保持原样。浏览器标签、分享卡片、人物原画和产品内的演示各有自己的图源，不随此命令修改。
+
 ## 改什么文件
 
 - [family.css](../product-ui/family.css) 定义页头、主标题、按钮、首屏高度和响应式布局。按 Hachime 的图标外框，桌面页头 38px，宽度不超过 840px 时 34px，页脚 34px。站点负责图片留白、产品名和产品色。Koma 的根变量限定在工作区外壳中。

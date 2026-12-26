@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const here = fileURLToPath(import.meta.url);
 const sourceDir = resolve(dirname(here), '../product-ui');
 const initial = JSON.parse(readFileSync(join(sourceDir, 'baseline.json'), 'utf8'));
+const iconSites = new Set([...Object.keys(initial), 'viva-web', 'tick-web', 'vido-web', 'pyfl-web', 'osu-web']);
 const lockName = 'product-ui.lock.json';
 const headKey = 'index.html#first-paint';
 const normalize = text => text.replaceAll('\r\n', '\n');
@@ -69,19 +70,20 @@ function headFragment(html, cssPath) {
   return { start, end, value: html.slice(start, end) };
 }
 
-export function planSite(directory, site) {
-  const paths = sourcesFor(site);
+export function planSite(directory, site, { iconsOnly = false } = {}) {
+  if (!iconSites.has(site)) throw Error('Unknown website: ' + site);
+  const paths = iconsOnly ? {} : sourcesFor(site);
   const root = realpathSync(directory);
   if (JSON.parse(safeFile(root, 'package.json')).name !== site) throw Error('Package mismatch: ' + root);
   const lock = safeFile(root, lockName, true);
-  const old = lock === null ? initial[site] : JSON.parse(lock);
+  const old = lock === null ? initial[site] ?? { files: {} } : JSON.parse(lock);
   if (lock !== null && (old.schema !== 1 || old.site !== site || !old.files))
     throw Error('Unsupported lock: ' + join(root, lockName));
 
   const changes = [];
-  const files = {};
+  const files = iconsOnly ? { ...old.files } : {};
   function queue(name, before, after, key = name) {
-    const current = digest(before);
+    const current = before === null ? undefined : digest(before);
     files[key] = digest(after);
     if (current === files[key]) return false;
     if (current !== old.files[key]) throw Error(site + ': local edits in ' + key + '. Review before syncing.');
@@ -94,12 +96,21 @@ export function planSite(directory, site) {
     if (queue(path, before, expected)) changes.push({ root, path, before, after: expected });
   }
 
-  const html = safeFile(root, 'index.html');
-  const head = headFragment(html, paths['appearance.css']);
-  const expectedHead = '\n' + read(join(sourceDir, 'first-paint.html')).trimEnd() + '\n    ';
-  if (queue(headKey, head.value, expectedHead)) {
-    const after = html.slice(0, head.start) + expectedHead + html.slice(head.end);
-    changes.push({ root, path: 'index.html', before: html, after });
+  if (!iconsOnly) {
+    const html = safeFile(root, 'index.html');
+    const head = headFragment(html, paths['appearance.css']);
+    const expectedHead = '\n' + read(join(sourceDir, 'first-paint.html')).trimEnd() + '\n    ';
+    if (queue(headKey, head.value, expectedHead)) {
+      const after = html.slice(0, head.start) + expectedHead + html.slice(head.end);
+      changes.push({ root, path: 'index.html', before: html, after });
+    }
+  }
+  // Never introduce icon CSS on an ordinary sync. After opt-in, retain its lock entry.
+  const icon = site === 'koma' ? 'src/client/styles/product-icon.css' : 'src/product-icon.css';
+  if (iconsOnly || Object.hasOwn(old.files, icon)) {
+    const before = safeFile(root, icon, true);
+    const after = read(join(sourceDir, 'product-icon.css'));
+    if (queue(icon, before, after)) changes.push({ root, path: icon, before, after });
   }
   const updated = JSON.stringify({ schema: 1, site, files }, null, 2) + '\n';
   if (lock !== updated) changes.push({ root, path: lockName, before: lock, after: updated });
@@ -111,6 +122,8 @@ export function synchronize(plans) {
   // symlink or silently overwrite a concurrent change.
   const edits = plans.flatMap(plan => plan.changes);
   for (const { root, path, before } of edits) {
+    const parent = dirname(join(root, path));
+    if (realpathSync(parent) !== parent) throw Error('Expected regular directory: ' + parent);
     if (safeFile(root, path, before === null) !== before) throw Error('Changed while planning: ' + path);
   }
   for (const { root, path, after } of edits) {
@@ -123,20 +136,23 @@ export function synchronize(plans) {
 }
 
 function main(args) {
-  const usage = 'node scripts/sync-product-ui.mjs [--root DIR] [--only PACKAGE] [--check | --write]';
+  const usage = 'node scripts/sync-product-ui.mjs [--root DIR] [--only PACKAGE] [--icons-only] [--check | --write]';
   if (args.includes('--help')) return console.log(usage);
   let root = resolve(sourceDir, '../..');
   let mode = 'preview';
+  let iconsOnly = false;
   const only = new Set();
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--root' && args[i + 1]) root = resolve(args[++i]);
     else if (arg === '--only' && args[i + 1]) only.add(args[++i]);
+    else if (arg === '--icons-only') iconsOnly = true;
     else if (mode === 'preview' && ['--check', '--write'].includes(arg)) mode = arg;
     else throw Error(usage);
   }
+  if (iconsOnly && !only.size) throw Error('--icons-only requires explicit --only PACKAGE');
   const sites = only.size ? [...only] : Object.keys(initial);
-  const plans = sites.map(site => planSite(join(root, site), site));
+  const plans = sites.map(site => planSite(join(root, site), site, { iconsOnly }));
   for (const { site, changes } of plans) {
     console.log(site + ': ' + (changes.length ? changes.map(c => c.path).join(', ') : 'current'));
   }
