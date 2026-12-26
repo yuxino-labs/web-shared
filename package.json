@@ -29,7 +29,7 @@
   },
   "peerDependencies": { "react": ">=18", "react-dom": ">=18" },
   "peerDependenciesMeta": { "react": { "optional": true }, "react-dom": { "optional": true } },
-  "devDependencies": { "@types/react": "^19.0.0", "@types/react-dom": "^19.0.0", "typescript": "~5.9.0" },
+  "devDependencies": { "@types/react": "^19.0.0", "@types/react-dom": "^19.0.0", "react": "19.2.6", "react-dom": "19.2.6", "typescript": "~5.9.0" },
   "repository": { "type": "git", "url": "git+https://github.com/yuxino-labs/web-shared.git" },
   "author": "yuxino <nbsawz@gmail.com>",
   "license": "MIT"
