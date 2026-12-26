@@ -364,3 +364,65 @@ test('one conflicting locale file or invalid consumer lock aborts the entire bat
   assert.notEqual(cli(root, ...args).status, 0);
   assert.equal(existsSync(join(root, 'kiri-web', 'src', 'locale-arrival.css')), false);
 });
+
+test('release sync is explicit, limited to four sites, and owns only its corresponding lock entry', t => {
+  const names = ['mimi-web', 'kiri-web', 'fuwa-web', 'force-web'];
+  const root = fixture(t, [...names, 'koe-web']);
+  const path = 'src/repositoryRelease.ts';
+  const batch = names.flatMap(name => ['--only', name]);
+  const run = (...args) => cli(root, ...batch, '--release-only', ...args);
+  assert.notEqual(cli(root, '--release-only', '--write').status, 0);
+  assert.notEqual(cli(root, '--only', 'koe-web', '--release-only', '--write').status, 0);
+  for (const mode of ['--icons-only', '--stars-only', '--locale-only']) {
+    assert.notEqual(run(mode, '--write').status, 0);
+  }
+  assert.equal(cli(root, ...batch, '--write').status, 0);
+  for (const mode of ['--stars-only', '--locale-only']) assert.equal(cli(root, ...batch, mode, '--write').status, 0);
+  const before = names.map(site => JSON.parse(read(join(root, site, lock))));
+  assert.notEqual(run('--check').status, 0);
+  for (const site of names) assert.equal(existsSync(join(root, site, path)), false);
+  const conflict = join(root, 'force-web', path);
+  writeFileSync(conflict, '// owned');
+  assert.notEqual(run('--write').status, 0);
+  assert.equal(read(conflict), '// owned');
+  assert.equal(existsSync(join(root, 'mimi-web', path)), false);
+  rmSync(conflict);
+  assert.equal(run('--write').status, 0);
+  const source = read('product-ui/repositoryRelease.ts');
+  for (const [index, site] of names.entries()) {
+    assert.equal(read(join(root, site, path)), source);
+    before[index].files[path] = sha(source);
+    assert.deepEqual(JSON.parse(read(join(root, site, lock))), before[index]);
+  }
+  assert.equal(run('--check').status, 0);
+  assert.equal(cli(root, ...batch, '--check').status, 0);
+  writeFileSync(conflict, '// local work');
+  assert.notEqual(run('--write').status, 0);
+  assert.notEqual(cli(root, ...batch, '--check').status, 0);
+  assert.equal(read(conflict), '// local work');
+  for (const mode of ['--stars-only', '--locale-only']) assert.equal(cli(root, ...batch, mode, '--check').status, 0);
+});
+
+test('changing lock whitespace or key order is harmless, reformatting a tracked file is not', t => {
+  const root = fixture(t, ['force-web']);
+  const dir = join(root, 'force-web');
+  const args = ['--only', 'force-web'];
+  for (const mode of [[], ['--release-only'], ['--locale-only'], ['--stars-only']]) {
+    assert.equal(cli(root, ...args, ...mode, '--write').status, 0);
+  }
+  const path = join(dir, lock);
+  const manifest = JSON.parse(read(path));
+  const reversed = JSON.stringify({ ...manifest, files: Object.fromEntries(Object.entries(manifest.files).reverse()) });
+  writeFileSync(path, reversed);
+  for (const mode of [[], ['--release-only'], ['--locale-only'], ['--stars-only']]) {
+    assert.equal(cli(root, ...args, ...mode, '--check').status, 0);
+  }
+  assert.equal(cli(root, ...args, '--write').status, 0);
+  assert.equal(read(path), reversed);
+  const managed = join(dir, 'src/repositoryRelease.ts');
+  writeFileSync(managed, read(managed).replace('  const ', '    const '));
+  assert.notEqual(cli(root, ...args, '--release-only', '--write').status, 0);
+  assert.equal(read(path), reversed);
+  writeFileSync(path, JSON.stringify({ ...manifest, files: [] }));
+  assert.notEqual(cli(root, ...args, '--locale-only', '--write').status, 0);
+});

@@ -4,11 +4,13 @@ import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 const here = fileURLToPath(import.meta.url);
 const sourceDir = resolve(dirname(here), '../product-ui');
 const initial = JSON.parse(readFileSync(join(sourceDir, 'baseline.json'), 'utf8'));
 const publicSites = new Set([...Object.keys(initial), 'viva-web', 'tick-web', 'vido-web', 'pyfl-web']);
+const releaseSites = new Set(['mimi-web', 'kiri-web', 'fuwa-web', 'force-web']);
 const iconSites = new Set([...publicSites, 'osu-web']);
 const lockName = 'product-ui.lock.json';
 const headKey = 'index.html#first-paint';
@@ -71,17 +73,19 @@ function headFragment(html, cssPath) {
   return { start, end, value: html.slice(start, end) };
 }
 
-export function planSite(directory, site, { iconsOnly = false, starsOnly = false, localeOnly = false } = {}) {
-  if ([iconsOnly, starsOnly, localeOnly].filter(Boolean).length > 1) throw Error('Choose one component per selective sync.');
+export function planSite(directory, site, { iconsOnly = false, starsOnly = false, localeOnly = false, releaseOnly = false } = {}) {
+  if ([iconsOnly, starsOnly, localeOnly, releaseOnly].filter(Boolean).length > 1) throw Error('Choose one component per selective sync.');
   if ((starsOnly || localeOnly) && !publicSites.has(site)) throw Error('Unsupported product consumer: ' + site);
-  const selective = iconsOnly || starsOnly || localeOnly;
+  if (releaseOnly && !releaseSites.has(site)) throw Error('Unsupported release consumer: ' + site);
+  const selective = iconsOnly || starsOnly || localeOnly || releaseOnly;
   if (!iconSites.has(site)) throw Error('Unknown website: ' + site);
   const paths = selective ? {} : sourcesFor(site);
   const root = realpathSync(directory);
   if (JSON.parse(safeFile(root, 'package.json')).name !== site) throw Error('Package mismatch: ' + root);
   const lock = safeFile(root, lockName, true);
   const old = lock === null ? initial[site] ?? { files: {} } : JSON.parse(lock);
-  if (lock !== null && (old.schema !== 1 || old.site !== site || !old.files))
+  if (lock !== null && (old.schema !== 1 || old.site !== site ||
+      !old.files || typeof old.files !== 'object' || Array.isArray(old.files)))
     throw Error('Unsupported lock: ' + join(root, lockName));
 
   const changes = [];
@@ -118,6 +122,7 @@ export function planSite(directory, site, { iconsOnly = false, starsOnly = false
     if (queue(path, before, after)) changes.push({ root, path, before, after });
   }
   optional('product-icon.css', site === 'koma' ? 'src/client/styles/product-icon.css' : 'src/product-icon.css', iconsOnly);
+  if (releaseSites.has(site)) optional('repositoryRelease.ts', 'src/repositoryRelease.ts', releaseOnly);
   if (publicSites.has(site)) {
     const src = site === 'koma' ? 'src/client/shared/' : 'src/';
     // Both sites already own a different repositoryStars.ts. Never overwrite it.
@@ -132,8 +137,12 @@ export function planSite(directory, site, { iconsOnly = false, starsOnly = false
       for (const name of localePair) optional(name, src + name, true);
     }
   }
-  const updated = JSON.stringify({ schema: 1, site, files }, null, 2) + '\n';
-  if (lock !== updated) changes.push({ root, path: lockName, before: lock, after: updated });
+  // Optional bundles may be adopted in any order. Object order and lock-file
+  // whitespace are irrelevant, but each source digest above is still exact.
+  const manifest = { schema: 1, site, files };
+  if (lock === null || !isDeepStrictEqual(old, manifest)) {
+    changes.push({ root, path: lockName, before: lock, after: JSON.stringify(manifest, null, 2) + '\n' });
+  }
   return { site, changes };
 }
 
@@ -156,13 +165,14 @@ export function synchronize(plans) {
 }
 
 function main(args) {
-  const usage = 'node scripts/sync-product-ui.mjs [--root DIR] [--only PACKAGE] [--icons-only | --stars-only | --locale-only] [--check | --write]';
+  const usage = 'node scripts/sync-product-ui.mjs [--root DIR] [--only PACKAGE] [--icons-only | --stars-only | --locale-only | --release-only] [--check | --write]';
   if (args.includes('--help')) return console.log(usage);
   let root = resolve(sourceDir, '../..');
   let mode = 'preview';
   let iconsOnly = false;
   let starsOnly = false;
   let localeOnly = false;
+  let releaseOnly = false;
   const only = new Set();
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -171,14 +181,16 @@ function main(args) {
     else if (arg === '--icons-only') iconsOnly = true;
     else if (arg === '--stars-only') starsOnly = true;
     else if (arg === '--locale-only') localeOnly = true;
+    else if (arg === '--release-only') releaseOnly = true;
     else if (mode === 'preview' && ['--check', '--write'].includes(arg)) mode = arg;
     else throw Error(usage);
   }
   if (starsOnly && !only.size) throw Error('--stars-only requires explicit --only PACKAGE');
   if (localeOnly && !only.size) throw Error('--locale-only requires explicit --only PACKAGE');
+  if (releaseOnly && !only.size) throw Error('--release-only requires explicit --only PACKAGE');
   if (iconsOnly && !only.size) throw Error('--icons-only requires explicit --only PACKAGE');
   const sites = only.size ? [...only] : Object.keys(initial);
-  const plans = sites.map(site => planSite(join(root, site), site, { iconsOnly, starsOnly, localeOnly }));
+  const plans = sites.map(site => planSite(join(root, site), site, { iconsOnly, starsOnly, localeOnly, releaseOnly }));
   for (const { site, changes } of plans) {
     console.log(site + ': ' + (changes.length ? changes.map(c => c.path).join(', ') : 'current'));
   }
