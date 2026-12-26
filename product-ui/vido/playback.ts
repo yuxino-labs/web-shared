@@ -90,7 +90,9 @@ export function enterPageScreen(target: HTMLElement) {
     target.removeAttribute("data-vido-large");
     if (!target.isConnected) return;
     target.dispatchEvent(new Event("vido-fullscreenchange"));
-    returnFocus?.focus({ preventScroll: true });
+    // Recovery can replace the original fullscreen button while the video remains.
+    const focus = returnFocus?.isConnected ? returnFocus : target.querySelector("video");
+    focus?.focus({ preventScroll: true });
     if (doc.defaultView && (doc.defaultView.scrollY !== top || doc.defaultView.scrollX !== left))
       doc.defaultView.scrollTo?.({ left, top, behavior: "instant" });
   }

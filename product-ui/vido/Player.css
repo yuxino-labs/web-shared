@@ -214,6 +214,10 @@
   background: #06070c4d;
   text-shadow: 0 1px 4px #000;
 }
+.vido .film-recovery {
+  overflow: auto;
+  align-content: safe center;
+}
 .vido .film-recovery p {
   margin: 0;
 }
@@ -237,10 +241,16 @@
   background: white;
   color: #191920;
 }
+.vido .film-recovery [data-vido-control="fullscreen"] {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
 .vido .film-recovery a {
   color: white;
   text-decoration: underline;
 }
+.vido .film-recovery :focus-visible,
 .vido .vido-controls :focus-visible,
 .vido .vido-rate:focus-within,
 .vido .vido-rail:focus-within,

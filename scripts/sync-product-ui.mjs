@@ -32,6 +32,8 @@ export function sourcesFor(site) {
     'family.css': koma ? 'src/client/styles/family.css' : 'src/family.css',
     'appearance.js': (site === 'kiri-web' ? 'site-public/' : 'public/') + 'appearance.js',
     'appearance.css': src + 'appearance.css',
+    'RepositoryLink.ts': src + 'RepositoryLink.ts',
+    'repository-link.css': src + 'repository-link.css',
   };
   if (site !== 'force-web') {
     for (const name of ['LocalePostcard.tsx', 'postcard.css']) paths[name] = src + name;

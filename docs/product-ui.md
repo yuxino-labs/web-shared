@@ -32,7 +32,8 @@ npm run ui:check -- --root ..
 
 - [family.css](../product-ui/family.css) 定义页头、主标题、按钮、首屏高度和响应式布局。按 Hachime 的图标外框，桌面页头 38px，宽度不超过 840px 时 34px，页脚 34px。站点负责图片留白、产品名和产品色。Koma 的根变量限定在工作区外壳中。
 - [first-paint.html](../product-ui/first-paint.html) 在加载外部脚本前按手选偏好或系统主题设置背景和浏览器主题色。[appearance.js](../product-ui/appearance.js) 接管切换、跨标签同步和减少动效偏好，[appearance.css](../product-ui/appearance.css) 提供按钮样式与浅色、深色控件。同步只编辑 `index.html` 中 `theme-color` 和阻塞式 `appearance.js` 之间的片段。主题脚本需在首个外部样式表之前，站点的内容安全策略应允许该首帧片段。
-- [LocalePostcard.tsx](../product-ui/LocalePostcard.tsx) 和 [postcard.css](../product-ui/postcard.css) 提供语言菜单插画。站点负责传入当前语言、面板类名和带 `lang` 的语言链接。指针和键盘焦点都能预览。
+- [RepositoryLink.ts](../product-ui/RepositoryLink.ts) 和 [repository-link.css](../product-ui/repository-link.css) 提供六站共用的 GitHub 入口，点图标或星数都打开项目仓库。站点负责传入本地化的准确星数、无障碍名称和核对日期。Force 构建时渲染同一组件。同步到旧检出时先将这两个文件原样放到 `src/`，Koma 放到 `src/client/shared/`。
+- [LocalePostcard.tsx](../product-ui/LocalePostcard.tsx) 和 [postcard.css](../product-ui/postcard.css) 提供语言菜单插画。站点负责传入当前语言、面板类名和带 `lang` 的语言链接。指针和键盘焦点都能预览，静态双语页面可传入 `staticAlternative`。19 个语种各有一幅地标插画。新增语言时在 `Landmark` 中画出单独的轮廓，并补充 [渲染测试](../tests/postcard.test.mjs)。
 - [vido](../product-ui/vido/) 存放三个站点共用的 React 播放器、样式、播放逻辑、[来源](../product-ui/vido/SOURCE.md)和 [MIT 许可证](../product-ui/vido/LICENSE)。媒体文件、字幕、按钮翻译和视频章节由各站维护。Koma 的播放逻辑与登录态和时间轴相关，单独维护。
 
 ## 安全升级和回退

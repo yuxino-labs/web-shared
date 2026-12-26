@@ -51,6 +51,8 @@ type Props = Pick<
   labelledBy: string;
   describedBy?: string;
   children?: ReactNode;
+  /** Site-specific tools stay in keyboard order inside the fullscreen shell. */
+  extraControls?: ReactNode;
   labels: Labels;
   /** Pass true when the first child is a source and src is the MP4 recovery link. */
   multipleSources?: boolean;
@@ -89,6 +91,7 @@ export default function Vido({
   describedBy,
   labels,
   children,
+  extraControls,
   multipleSources = false,
   preload = "none",
   ...videoProps
@@ -163,6 +166,16 @@ export default function Vido({
     const timer = setTimeout(() => setWarning(false), 2400);
     return () => clearTimeout(timer);
   }, [warning]);
+  useEffect(() => {
+    if (!screen.active) return;
+    // Swapping the toolbar for recovery actions can remove the focused button.
+    const target = shell.current!;
+    const doc = target.ownerDocument;
+    if (doc.activeElement === doc.body)
+      target.querySelector<HTMLButtonElement>('[data-vido-control="fullscreen"]')?.focus({
+        preventScroll: true,
+      });
+  }, [recovering, screen.active]);
 
   function toggle() {
     const video = videoRef.current!;
@@ -184,15 +197,26 @@ export default function Vido({
     void toggleFullscreen(shell.current!, videoRef.current!).catch(() => setWarning(true));
   }
   function keydown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.altKey || event.metaKey || event.ctrlKey || event.defaultPrevented || recovering)
+    if (
+      event.altKey ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing
+    )
       return;
     const key = event.key.toLowerCase();
     const tag = (event.target as Element).tagName;
     if (tag === "SELECT") return;
+    if (key === "f" && (!recovering || screen.active)) {
+      event.preventDefault();
+      if (!event.repeat) fullscreen();
+      return;
+    }
+    if (recovering) return;
     if (key === "arrowleft" || key === "arrowright")
       jump(videoRef.current!.currentTime + (key === "arrowleft" ? -5 : 5));
     else if (key === "k" || (key === " " && tag !== "BUTTON")) toggle();
-    else if (key === "f") fullscreen();
     else if (key === "c" && cc !== null) toggleCC();
     else return;
     event.preventDefault();
@@ -200,6 +224,19 @@ export default function Vido({
   const resume = position.time > 0 && position.time < position.duration;
   const playLabel = playing ? labels.pause : resume ? labels.resume : labels.play;
   const fullLabel = screen.active ? labels.exitFullscreen : labels.fullscreen;
+  const fullscreenButton = (
+    <button
+      type="button"
+      data-vido-control="fullscreen"
+      title={fullLabel}
+      aria-label={fullLabel}
+      aria-keyshortcuts="F"
+      aria-pressed={screen.active}
+      onClick={fullscreen}
+    >
+      <SymbolIcon name={screen.active ? "exitFullscreen" : "fullscreen"} />
+    </button>
+  );
   return (
     <div
       ref={shell}
@@ -246,6 +283,7 @@ export default function Vido({
             <a href={src} target="_blank" rel="noopener noreferrer">
               {labels.open}
             </a>
+            {screen.active && fullscreenButton}
           </div>
         </div>
       ) : (
@@ -315,17 +353,8 @@ export default function Vido({
                   <SymbolIcon name="captions" />
                 </button>
               )}
-              <button
-                type="button"
-                data-vido-control="fullscreen"
-                title={fullLabel}
-                aria-label={fullLabel}
-                aria-keyshortcuts="F"
-                aria-pressed={screen.active}
-                onClick={fullscreen}
-              >
-                <SymbolIcon name={screen.active ? "exitFullscreen" : "fullscreen"} />
-              </button>
+              {extraControls}
+              {fullscreenButton}
             </div>
           </div>
         )
