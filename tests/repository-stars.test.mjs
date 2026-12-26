@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRepositoryStars } from '../product-ui/repositoryStars.ts';
+import { createRepositoryStars, bindRepositoryStars, readRepositoryStarSnapshot, starRepositories } from '../product-ui/repositoryStars.ts';
 
 const initial = Date.parse('2026-01-10T10:00:00Z');
 const minute = 60_000;
 const flush = () => new Promise(resolve => setImmediate(resolve));
-const github = (count, name = 'Yuxino/Mimi') => Response.json({ full_name: name, stargazers_count: count });
+const exact = count => Response.json({ label: 'stars', name: 'stars', message: String(count), value: String(count), link: [] });
 const badge = message => Response.json({ label: 'stars', message });
 
 function fixture(t, responses, options, session) {
@@ -18,7 +18,7 @@ function fixture(t, responses, options, session) {
   const noStorage = { get() { storage++; throw Error('No storage'); } };
   const fetch = async (url, init) => {
     const source = new URL(url).hostname;
-    calls.push({ source, init });
+    calls.push({ source, init, url });
     const response = responses.shift();
     return typeof response === 'function' ? response(init) : response;
   };
@@ -41,7 +41,10 @@ function fixture(t, responses, options, session) {
       else Reflect.deleteProperty(globalThis, key);
     }
     assert.equal(storage, 0);
-    for (const { init } of calls) {
+    for (const { url, init } of calls) {
+      assert.equal(new URL(url).hostname, 'img.shields.io');
+      assert.equal(init.redirect, 'error');
+      assert.equal(init.method, 'GET');
       assert.equal(init.cache, 'no-store');
       assert.equal(init.credentials, 'omit');
       assert.equal(init.referrerPolicy, 'no-referrer');
@@ -70,7 +73,7 @@ function fixture(t, responses, options, session) {
 }
 
 test('offline first visit waits for a visible connection, merges simultaneous events, accepts zero', async t => {
-  const f = fixture(t, [github(0)]);
+  const f = fixture(t, [exact(0)]);
   f.send('offline');
   f.mount();
   assert.equal(f.source.getServerSnapshot(), null);
@@ -88,7 +91,7 @@ test('offline first visit waits for a visible connection, merges simultaneous ev
 });
 
 test('remounting after a language change uses the same recent observation and no extra fetch', async t => {
-  const f = fixture(t, [github(617), github(618)]);
+  const f = fixture(t, [exact(617), exact(618)]);
   const stop = f.mount();
   await flush();
   const first = f.source.getSnapshot();
@@ -106,15 +109,15 @@ test('remounting after a language change uses the same recent observation and no
   assert.equal(f.count(), 617);
   await flush();
   assert.equal(f.calls.length, 2);
-  assert.deepEqual(f.updates, [617, 618]);
+  assert.deepEqual(f.updates, [617, 617, 618]);
 });
 
-test('a stale BFCache page discards its old number and only the restored page may refresh', async t => {
-  const f = fixture(t, [github(123), github(124)]);
+test('an expired BFCache page discards its old number and only the restored page may refresh', async t => {
+  const f = fixture(t, [exact(123), exact(124)]);
   f.mount();
   await flush();
   f.send('pagehide');
-  f.advance(15 * minute);
+  f.advance(24 * 60 * minute);
   assert.equal(f.count(), null);
   f.send('focus');
   assert.equal(f.calls.length, 1);
@@ -125,19 +128,21 @@ test('a stale BFCache page discards its old number and only the restored page ma
   assert.equal(f.count(), 124);
 });
 
-test('expired observations disappear with no polling even if a refresh failed', async t => {
-  const f = fixture(t, [github(2), new Response(null, { status: 503 }), github(4)]);
+test('a tab keeps stale exact data offline and retires it after 24 hours', async t => {
+  const f = fixture(t, [exact(2), new Response(null, { status: 503 }), exact(4)]);
   f.mount();
   await flush();
   f.advance(7 * minute);
   f.send('focus');
   await flush();
   assert.equal(f.count(), 2);
-  f.advance(8 * minute);
+  assert.equal(f.source.getSnapshot().stale, true);
+  f.send('offline');
+  f.advance((24 * 60 - 7) * minute);
   assert.equal(f.count(), null);
   f.advance(60 * minute);
   assert.equal(f.calls.length, 2);
-  f.send('focus');
+  f.send('online');
   await flush();
   assert.equal(f.count(), 4);
 });
@@ -145,20 +150,20 @@ test('expired observations disappear with no polling even if a refresh failed', 
 test('offline cancels stalled decoding and a later online event may publish only the new result', async t => {
   let resolve;
   const pending = new Promise(done => { resolve = done; });
-  const f = fixture(t, [{ ok: true, headers: new Headers(), json: () => pending }, github(7)]);
+  const f = fixture(t, [{ ok: true, headers: new Headers(), json: () => pending }, exact(7)]);
   f.mount();
   await flush();
   f.send('offline');
   assert.equal(f.calls[0].init.signal.aborted, true);
   f.send('online');
-  resolve({ full_name: 'yuxino/mimi', stargazers_count: 100 });
+  resolve({ label: 'stars', message: '100' });
   await flush();
   assert.deepEqual(f.updates, [7]);
   assert.equal(f.calls.length, 2);
 });
 
 test('a source without a fallback bounds JSON decoding to five seconds and retries on return', async t => {
-  const f = fixture(t, [{ ok: true, headers: new Headers(), json: () => new Promise(() => {}) }, github(13)]);
+  const f = fixture(t, [{ ok: true, headers: new Headers(), json: () => new Promise(() => {}) }, exact(13)]);
   f.mount();
   await flush();
   f.advance(5_000);
@@ -169,11 +174,11 @@ test('a source without a fallback bounds JSON decoding to five seconds and retri
   f.send('focus');
   await flush();
   assert.equal(f.count(), 13);
-  assert.ok(f.calls.every(call => call.source === 'api.github.com'));
+  assert.ok(f.calls.every(call => call.source === 'img.shields.io'));
 });
 
-test('a late exact response does not earn the five-minute success window', async t => {
-  const f = fixture(t, [github(4), github(5)]);
+test('a late exact response does not earn the success window', async t => {
+  const f = fixture(t, [exact(4), exact(5)]);
   f.mount();
   // A busy main thread can resume the response before its overdue timeout runs.
   t.mock.timers.setTime(initial + 5_001);
@@ -201,7 +206,7 @@ test('a slow primary leaves 1.5 seconds for an opt-in badge and cannot overwrite
   assert.equal(f.calls[0].init.signal.aborted, true);
   assert.equal(f.calls[1].source, 'img.shields.io');
   assert.equal(f.count(), '1.3k');
-  resolve(github(1234));
+  resolve(exact(1234));
   await flush();
   assert.deepEqual(f.updates, ['1.3k']);
 });
@@ -216,7 +221,7 @@ for (const [kind, status, retry, reset, wait] of [
     const headers = new Headers();
     if (retry) headers.set('Retry-After', retry);
     if (reset) headers.set('X-RateLimit-Reset', String(initial / 1000 + reset));
-    const f = fixture(t, [new Response(null, { status, headers }), github(43)]);
+    const f = fixture(t, [new Response(null, { status, headers }), exact(43)]);
     const stop = f.mount();
     await flush();
     stop();
@@ -236,45 +241,6 @@ for (const [kind, status, retry, reset, wait] of [
   });
 }
 
-test('an estimate does not override GitHub rate limits; Shields also observes its own limit', async t => {
-  const limit = seconds => new Response(null, { status: 429, headers: { 'Retry-After': String(seconds) } });
-  const f = fixture(t, [limit(120), limit(180), limit(120), badge('1.3k'), github(1266)], { shields: true });
-  f.mount();
-  await flush();
-  f.advance(120_000);
-  f.send('focus');
-  await flush();
-  assert.equal(f.calls.length, 3);
-  f.advance(60_000);
-  f.send('focus');
-  await flush();
-  assert.equal(f.count(), '1.3k');
-  f.advance(59_999);
-  f.send('focus');
-  assert.equal(f.calls.length, 4);
-  f.advance(1);
-  f.send('pageshow');
-  await flush();
-  assert.equal(f.count(), 1266);
-  assert.deepEqual(f.calls.map(c => c.source), ['api.github.com','img.shields.io','api.github.com','img.shields.io','api.github.com']);
-});
-
-test('rejects a missing or mismatched repository instead of attributing its count to this site', async t => {
-  const f = fixture(t, [github(45, 'someone/Mimi'), Response.json({ stargazers_count: 42 }), github(6)]);
-  f.mount();
-  await flush();
-  assert.equal(f.count(), null);
-  f.advance(minute);
-  f.send('focus');
-  await flush();
-  assert.equal(f.count(), null);
-  f.advance(minute);
-  f.send('visible');
-  await flush();
-  assert.equal(f.count(), 6);
-  assert.throws(() => createRepositoryStars('../repo'));
-});
-
 function tab() {
   const values = new Map();
   return {
@@ -283,87 +249,6 @@ function tab() {
     removeItem: key => values.delete(key),
   };
 }
-
-for (const status of [403, 429]) {
-  test(status + ' survives language navigation and back for 30 min, without saving a Star count', async t => {
-    const session = tab();
-    const blocked = new Response(null, { status, headers: {
-      'Retry-After': status === 403 ? '1800' : '600',
-      'X-RateLimit-Reset': String(initial / 1000 + (status === 403 ? 600 : 1800)),
-    } });
-    const f = fixture(t, [blocked, badge('1.3k'), badge('1.3k'), github(1266)], { shields: true }, session);
-    f.mount();
-    await flush();
-    const deadline = String(initial + 30 * minute);
-    assert.deepEqual([...session.values], [['repository-stars:retry:yuxino/mimi:github', deadline]]);
-    f.send('pagehide');
-    const japanese = createRepositoryStars('Yuxino/Mimi', { shields: true });
-    assert.equal(japanese.getSnapshot(), null);
-    const leave = japanese.subscribe(() => {});
-    await flush();
-    assert.equal(japanese.getSnapshot().count, '1.3k');
-    assert.deepEqual(f.calls.map(c => c.source), ['api.github.com', 'img.shields.io', 'img.shields.io']);
-    assert.deepEqual([...session.values.values()], [deadline]);
-    leave();
-    f.send('pageshow');
-    f.advance(30 * minute - 1);
-    assert.equal(f.count(), null);
-    const translated = createRepositoryStars('yuxino/mimi');
-    const close = translated.subscribe(() => {});
-    assert.equal(f.calls.length, 3);
-    close();
-    f.advance(1);
-    f.send('focus');
-    await flush();
-    assert.equal(f.count(), 1266);
-    assert.equal(session.values.size, 0);
-  });
-}
-
-test('restoring an older page reads a newer deadline from the same tab, never from another repo', async t => {
-  const session = tab();
-  const limited = new Response(null, { status: 429, headers: { 'Retry-After': '1800' } });
-  const f = fixture(t, [github(33), limited, github(4, 'yuxino/tick'), github(34)], {}, session);
-  f.mount();
-  await flush();
-  assert.equal(session.values.size, 0);
-  f.send('pagehide');
-  f.advance(10 * minute);
-  const leave = createRepositoryStars('yuxino/mimi').subscribe(() => {});
-  await flush();
-  leave();
-  const tick = createRepositoryStars('yuxino/tick');
-  const close = tick.subscribe(() => {});
-  await flush();
-  assert.equal(tick.getSnapshot().count, 4);
-  close();
-  f.advance(29 * minute);
-  f.send('pageshow');
-  await flush();
-  assert.equal(f.calls.length, 3);
-  assert.equal(f.count(), null);
-  f.advance(minute);
-  f.send('focus');
-  await flush();
-  assert.equal(f.count(), 34);
-});
-
-test('a badge cooldown cannot delay primary recovery on a different page', async t => {
-  const session = tab();
-  const limited = seconds => new Response(null, { status: 429, headers: { 'Retry-After': String(seconds) } });
-  const f = fixture(t, [limited(60), limited(1800), github(9)], { shields: true }, session);
-  f.mount();
-  await flush();
-  assert.equal(session.values.size, 2);
-  f.send('pagehide');
-  f.advance(minute);
-  const next = createRepositoryStars('yuxino/Mimi', { shields: true });
-  const close = next.subscribe(() => {});
-  await flush();
-  assert.equal(next.getSnapshot().count, 9);
-  assert.deepEqual([...session.values], [['repository-stars:retry:yuxino/mimi:shields', String(initial + 30 * minute)]]);
-  close();
-});
 
 test('an in-flight request survives an immediate language remount, but not a real unmount', async t => {
   let finish;
@@ -375,7 +260,7 @@ test('an in-flight request survives an immediate language remount, but not a rea
   await flush();
   assert.equal(f.calls.length, 1);
   assert.equal(f.calls[0].init.signal.aborted, false);
-  finish(github(2));
+  finish(exact(2));
   await flush();
   assert.deepEqual(f.updates, [2]);
   f.advance(5 * minute);
@@ -391,7 +276,7 @@ test('an in-flight request survives an immediate language remount, but not a rea
 test('disabled session storage falls back to an in-memory cooldown without touching localStorage', async t => {
   const session = tab();
   session.setItem = () => { throw Error('Quota exceeded'); };
-  const f = fixture(t, [new Response(null, { status: 403, headers: { 'Retry-After': '1800' } }), github(6)], {}, session);
+  const f = fixture(t, [new Response(null, { status: 403, headers: { 'Retry-After': '1800' } }), exact(6)], {}, session);
   f.mount();
   await flush();
   f.advance(29 * minute);
@@ -402,4 +287,221 @@ test('disabled session storage falls back to an in-memory cooldown without touch
   await flush();
   assert.equal(f.count(), 6);
   assert.equal(session.values.size, 0);
+});
+
+test('eleven fixed public repositories use the matching dynamic endpoint, never a browser GitHub API call', async t => {
+  const f = fixture(t, Array.from({ length: 11 }, (_, i) => exact(i)));
+  const repos = Object.values(starRepositories);
+  assert.equal(new Set(repos).size, 11);
+  assert.equal(starRepositories['meow-web'], 'yuxino/Hachime');
+  for (const [i, repo] of repos.entries()) {
+    const store = createRepositoryStars(repo.toLowerCase());
+    const stop = store.subscribe(() => {});
+    await flush();
+    assert.equal(store.getSnapshot().count, i);
+    assert.equal(store.href, 'https://github.com/' + repo);
+    const url = new URL(f.calls[i].url);
+    assert.equal(url.pathname, '/badge/dynamic/json.json');
+    assert.deepEqual([...url.searchParams], [
+      ['url', 'https://api.github.com/repos/' + repo], ['query', '$.stargazers_count'], ['label', 'stars']
+    ]);
+    stop();
+  }
+  for (const repo of ['../repo', 'yuxino/Private', 'other/Mimi', 'yuxino/Mimi?user=foo']) {
+    assert.throws(() => createRepositoryStars(repo));
+  }
+  assert.equal(f.calls.length, 11);
+});
+
+test('rejects wrong labels, wrong repositories, unsafe numbers, approximations and errors from the primary', async t => {
+  const bad = [
+    { label: 'issues', message: '8' }, { label: 'stars', value: '5', message: '3' },
+    { label: 'stars', message: '99', link: ['https://github.com/yuxino/Kiri'] },
+    { label: 'stars', message: '10', isError: true }, { stargazers_count: 4 },
+    ...['1.3k', '007', '-1', '0.5', '1,002', '9007199254740992', 'upstream rate limited'].map(message => ({ label: 'stars', message })),
+  ];
+  const f = fixture(t, [...bad.map(item => Response.json(item)), exact(0)]);
+  f.mount();
+  for (const _ of bad) {
+    await flush();
+    assert.equal(f.count(), null);
+    f.advance(3 * minute);
+  }
+  await flush();
+  assert.equal(f.count(), 0);
+});
+
+test('visible page refreshes without clicks, a limit blocks both endpoints and exact values can decline', async t => {
+  const limit = new Response(null, { status: 429, headers: { 'Retry-After': '600' } });
+  const f = fixture(t, [exact(1700), limit, exact(1699)], { shields: true });
+  f.mount();
+  await flush();
+  f.advance(3 * minute - 1);
+  assert.equal(f.calls.length, 1);
+  f.advance(1);
+  await flush();
+  assert.equal(f.count(), 1700);
+  assert.equal(f.source.getSnapshot().stale, true);
+  f.advance(10 * minute - 1);
+  f.send('focus');
+  assert.equal(f.calls.length, 2);
+  f.advance(1);
+  await flush();
+  assert.equal(f.count(), 1699);
+  assert.equal(f.source.getSnapshot().stale, false);
+  assert.equal(f.calls.length, 3);
+});
+
+for (const status of [403, 429]) {
+  test(status + ' holds across language navigation, BFCache and the optional badge without forging numbers', async t => {
+    const session = tab();
+    const blocked = new Response(null, { status, headers: { 'Retry-After': '1800' } });
+    const f = fixture(t, [blocked, exact(69)], { shields: true }, session);
+    f.mount();
+    await flush();
+    f.send('pagehide');
+    const next = createRepositoryStars('Yuxino/Mimi', { shields: true });
+    const stop = next.subscribe(() => {});
+    await flush();
+    assert.equal(next.getSnapshot(), null);
+    stop();
+    f.send('pageshow');
+    f.advance(30 * minute - 1);
+    assert.equal(f.count(), null);
+    assert.equal(f.calls.length, 1);
+    f.advance(1);
+    await flush();
+    assert.equal(f.count(), 69);
+  });
+}
+
+test('restored page uses newer tab data and its newest deadline', async t => {
+  const session = tab();
+  const blocked = new Response(null, { status: 429, headers: { 'Retry-After': '600' } });
+  const f = fixture(t, [exact(10), exact(12), blocked, exact(7)], {}, session);
+  f.mount();
+  await flush();
+  f.send('pagehide');
+  const other = createRepositoryStars('Yuxino/Mimi');
+  const stop = other.subscribe(() => {});
+  assert.equal(other.getSnapshot().count, 10);
+  assert.equal(f.calls.length, 1);
+  f.advance(3 * minute);
+  await flush();
+  f.advance(3 * minute);
+  await flush();
+  stop();
+  f.send('pageshow');
+  assert.equal(f.count(), 12);
+  f.advance(10 * minute - 1);
+  f.send('focus');
+  assert.equal(f.calls.length, 3);
+  f.advance(1);
+  await flush();
+  assert.equal(f.count(), 7);
+});
+
+test('a stale build snapshot beats an estimate, invalid and future snapshots are ignored', async t => {
+  const snapshot = { repository: 'yuxino/Mimi', count: 0, checkedAt: new Date(initial - 4 * minute).toISOString() };
+  const f = fixture(t, [badge('upstream rate limited'), exact(5)], { shields: true, snapshot });
+  for (const override of [{ repository: 'yuxino/Kiri' }, { count: -1 }, { count: '1.3k' },
+    { checkedAt: 'invalid' }, { checkedAt: new Date(initial + 1).toISOString() },
+    { checkedAt: new Date(initial - 24 * 60 * minute).toISOString() }]) {
+    assert.equal(createRepositoryStars('yuxino/Mimi', { snapshot: { ...snapshot, ...override } }).getSnapshot(), null);
+  }
+  assert.equal(f.source.getServerSnapshot(), null);
+  assert.equal(f.source.getSnapshot().source, 'build');
+  f.mount();
+  await flush();
+  assert.equal(f.count(), 0);
+  assert.equal(f.calls.length, 1);
+  f.advance(30_000);
+  await flush();
+  assert.equal(f.count(), 5);
+});
+
+test('compact fallback is marked, never persisted as exact, and yields to the primary', async t => {
+  const session = tab();
+  const f = fixture(t, [badge('unavailable'), badge('1.3k'), exact(1266)], { shields: true }, session);
+  f.mount();
+  await flush();
+  assert.equal(f.source.describe(f.source.getSnapshot(), 'en', 'GitHub').text, '≈1.3k');
+  assert.equal(session.values.size, 0);
+  assert.equal(new URL(f.calls[1].url).pathname, '/github/stars/yuxino/mimi.json');
+  f.advance(minute);
+  await flush();
+  assert.equal(f.count(), 1266);
+  assert.equal(f.source.describe(f.source.getSnapshot(), 'en', 'GitHub').text, '1,266');
+});
+
+test('static binding only touches matching links and preserves the same count node across changes', async t => {
+  const f = fixture(t, [exact(0), exact(45678)]);
+  const node = { textContent: '—' };
+  const anchor = {
+    href: f.source.href, dataset: {}, hasAttribute: attr => attr === 'data-product-stars',
+    querySelector: s => s === '[data-star-count]' ? node : null,
+    setAttribute(name, value) { this[name] = value; },
+  };
+  assert.throws(() => bindRepositoryStars({ ...anchor, href: 'https://github.com/yuxino/Koe' }, f.source, 'ar', 'GitHub'));
+  const stop = bindRepositoryStars(anchor, f.source, 'ar-EG', 'GitHub');
+  assert.equal(node.textContent, '—');
+  await flush();
+  assert.equal(node.textContent, new Intl.NumberFormat('ar-EG').format(0));
+  assert.ok(anchor.title.includes(node.textContent));
+  assert.equal(anchor['aria-label'], anchor.title);
+  f.advance(3 * minute);
+  await flush();
+  assert.equal(node.textContent, new Intl.NumberFormat('ar-EG').format(45678));
+  assert.equal(anchor.dataset.productStars, 'current');
+  stop();
+  await flush();
+  f.advance(4 * minute);
+  assert.equal(f.calls.length, 2);
+});
+
+test('build snapshot is opt-in, exact and timestamped at acceptance; a failure never refreshes it', async t => {
+  const f = fixture(t, [exact(0), badge('1.2k'), new Response(null, { status: 403 })]);
+  assert.equal(f.calls.length, 0);
+  const snapshot = await readRepositoryStarSnapshot('meow-web');
+  assert.deepEqual(snapshot, { repository: 'yuxino/Hachime', count: 0, checkedAt: new Date(initial).toISOString() });
+  assert.equal(await readRepositoryStarSnapshot('mimi-web'), null);
+  assert.equal(await readRepositoryStarSnapshot('koe-web'), null);
+  await assert.rejects(readRepositoryStarSnapshot('unknown-site'));
+  assert.equal(f.calls.length, 3);
+  const store = createRepositoryStars('yuxino/Hachime', { snapshot });
+  const stop = store.subscribe(() => {});
+  assert.equal(store.getSnapshot().count, 0);
+  assert.equal(f.calls.length, 3);
+  stop();
+});
+
+test('changing language does not spam an unavailable endpoint or persist fake counts', async t => {
+  const session = tab();
+  const f = fixture(t, [new Response(null, { status: 503 }), exact(11)], {}, session);
+  f.mount();
+  await flush();
+  f.send('pagehide');
+  const store = createRepositoryStars('yuxino/Mimi');
+  const stop = store.subscribe(() => {});
+  f.advance(29_999);
+  assert.equal(f.calls.length, 1);
+  assert.equal(store.getSnapshot(), null);
+  f.advance(1);
+  await flush();
+  assert.equal(store.getSnapshot().count, 11);
+  stop();
+});
+
+test('invalid session data cannot pin a count, forge another project or block refresh forever', async t => {
+  const session = tab();
+  const f = fixture(t, [exact(4)], {}, session);
+  session.setItem('repository-stars:v2:yuxino/Mimi', JSON.stringify({
+    repository: 'yuxino/Kiri', checkedAt: new Date(initial).toISOString(), count: 9999,
+  }));
+  session.setItem('repository-stars:v2:yuxino/Mimi:retry', String(initial + 365 * 24 * 60 * minute));
+  session.setItem('repository-stars:v2:shields-until', 'Infinity');
+  f.mount();
+  assert.equal(f.count(), null);
+  await flush();
+  assert.equal(f.count(), 4);
 });

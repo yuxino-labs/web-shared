@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 const here = fileURLToPath(import.meta.url);
 const sourceDir = resolve(dirname(here), '../product-ui');
 const initial = JSON.parse(readFileSync(join(sourceDir, 'baseline.json'), 'utf8'));
-const iconSites = new Set([...Object.keys(initial), 'viva-web', 'tick-web', 'vido-web', 'pyfl-web', 'osu-web']);
-const starSites = new Set(['mimi-web', 'tick-web', 'pyfl-web', 'viva-web']);
+const publicSites = new Set([...Object.keys(initial), 'viva-web', 'tick-web', 'vido-web', 'pyfl-web']);
+const iconSites = new Set([...publicSites, 'osu-web']);
 const lockName = 'product-ui.lock.json';
 const headKey = 'index.html#first-paint';
 const normalize = text => text.replaceAll('\r\n', '\n');
@@ -71,10 +71,10 @@ function headFragment(html, cssPath) {
   return { start, end, value: html.slice(start, end) };
 }
 
-export function planSite(directory, site, { iconsOnly = false, starsOnly = false } = {}) {
-  if (iconsOnly && starsOnly) throw Error('Choose one component per selective sync.');
-  if (starsOnly && !starSites.has(site)) throw Error('Unsupported Star consumer: ' + site);
-  const selective = iconsOnly || starsOnly;
+export function planSite(directory, site, { iconsOnly = false, starsOnly = false, localeOnly = false } = {}) {
+  if ([iconsOnly, starsOnly, localeOnly].filter(Boolean).length > 1) throw Error('Choose one component per selective sync.');
+  if ((starsOnly || localeOnly) && !publicSites.has(site)) throw Error('Unsupported product consumer: ' + site);
+  const selective = iconsOnly || starsOnly || localeOnly;
   if (!iconSites.has(site)) throw Error('Unknown website: ' + site);
   const paths = selective ? {} : sourcesFor(site);
   const root = realpathSync(directory);
@@ -118,7 +118,20 @@ export function planSite(directory, site, { iconsOnly = false, starsOnly = false
     if (queue(path, before, after)) changes.push({ root, path, before, after });
   }
   optional('product-icon.css', site === 'koma' ? 'src/client/styles/product-icon.css' : 'src/product-icon.css', iconsOnly);
-  if (starSites.has(site)) optional('repositoryStars.ts', 'src/repositoryStars.ts', starsOnly);
+  if (publicSites.has(site)) {
+    const src = site === 'koma' ? 'src/client/shared/' : 'src/';
+    // Both sites already own a different repositoryStars.ts. Never overwrite it.
+    const data = ['kiri-web', 'force-web'].includes(site) ? 'productStars.ts' : 'repositoryStars.ts';
+    optional('repositoryStars.ts', src + data, starsOnly);
+    // Full UI consumers already receive these two files via sourcesFor.
+    if (starsOnly) {
+      for (const name of ['RepositoryLink.ts', 'repository-link.css']) optional(name, src + name, true);
+    }
+    const localePair = ['localeArrival.ts', 'locale-arrival.css'];
+    if (localeOnly || (!selective && localePair.some(name => Object.hasOwn(old.files, src + name)))) {
+      for (const name of localePair) optional(name, src + name, true);
+    }
+  }
   const updated = JSON.stringify({ schema: 1, site, files }, null, 2) + '\n';
   if (lock !== updated) changes.push({ root, path: lockName, before: lock, after: updated });
   return { site, changes };
@@ -143,12 +156,13 @@ export function synchronize(plans) {
 }
 
 function main(args) {
-  const usage = 'node scripts/sync-product-ui.mjs [--root DIR] [--only PACKAGE] [--icons-only | --stars-only] [--check | --write]';
+  const usage = 'node scripts/sync-product-ui.mjs [--root DIR] [--only PACKAGE] [--icons-only | --stars-only | --locale-only] [--check | --write]';
   if (args.includes('--help')) return console.log(usage);
   let root = resolve(sourceDir, '../..');
   let mode = 'preview';
   let iconsOnly = false;
   let starsOnly = false;
+  let localeOnly = false;
   const only = new Set();
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -156,13 +170,15 @@ function main(args) {
     else if (arg === '--only' && args[i + 1]) only.add(args[++i]);
     else if (arg === '--icons-only') iconsOnly = true;
     else if (arg === '--stars-only') starsOnly = true;
+    else if (arg === '--locale-only') localeOnly = true;
     else if (mode === 'preview' && ['--check', '--write'].includes(arg)) mode = arg;
     else throw Error(usage);
   }
   if (starsOnly && !only.size) throw Error('--stars-only requires explicit --only PACKAGE');
+  if (localeOnly && !only.size) throw Error('--locale-only requires explicit --only PACKAGE');
   if (iconsOnly && !only.size) throw Error('--icons-only requires explicit --only PACKAGE');
   const sites = only.size ? [...only] : Object.keys(initial);
-  const plans = sites.map(site => planSite(join(root, site), site, { iconsOnly, starsOnly }));
+  const plans = sites.map(site => planSite(join(root, site), site, { iconsOnly, starsOnly, localeOnly }));
   for (const { site, changes } of plans) {
     console.log(site + ': ' + (changes.length ? changes.map(c => c.path).join(', ') : 'current'));
   }
