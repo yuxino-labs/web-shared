@@ -47,8 +47,8 @@ function fixture(t, packages) {
 const cli = (root, ...args) => spawnSync(process.execPath,
   ['scripts/sync-product-ui.mjs', '--root', root, ...args], { encoding: 'utf8' });
 
-test('six pinned consumers can sync without packages, network, or a running server', t => {
-  assert.equal(sites.length, 6);
+test('seven pinned consumers can sync without packages, network, or a running server', t => {
+  assert.equal(sites.length, 7);
   const root = fixture(t, sites);
   assert.equal(cli(root).status, 0);
   assert.equal(cli(root, '--check').status, 1);
@@ -72,9 +72,30 @@ test('six pinned consumers can sync without packages, network, or a running serv
     assert.equal(css.includes('--stroke-color: #f6ba94'), site === 'koma');
     assert.equal(paths['appearance.js'].startsWith('site-public/'), site === 'kiri-web');
     assert.equal('LocalePostcard.tsx' in paths, site !== 'force-web');
-    assert.equal('vido/Player.tsx' in paths, ['fuwa-web', 'kiri-web', 'meow-web'].includes(site));
+    assert.equal('vido/Player.tsx' in paths, ['fuwa-web', 'kiri-web', 'koe-web', 'meow-web'].includes(site));
     assert.deepEqual(planSite(dir, site).changes, []);
   }
+});
+
+test('Koe locks the complete Fuwa file set and keeps its own video content', t => {
+  const paths = sourcesFor('koe-web');
+  assert.deepEqual(paths, sourcesFor('fuwa-web'));
+  const root = fixture(t, ['koe-web', 'fuwa-web']);
+  const koe = join(root, 'koe-web');
+  const film = join(koe, 'src/Recording.tsx');
+  writeFileSync(film, 'export const language = "ja";');
+  const write = cli(root, '--only', 'koe-web', '--write');
+  assert.equal(write.status, 0, write.stderr);
+  const manifest = JSON.parse(read(join(koe, lock)));
+  assert.equal(manifest.site, 'koe-web');
+  for (const path of Object.values(paths)) assert.equal(manifest.files[path], sha(read(join(koe, path))));
+  assert.equal(manifest.files['index.html#first-paint'], sha('\n' + firstPaint.trimEnd() + '\n    '));
+  assert.equal(read(film), 'export const language = "ja";');
+  assert.equal(existsSync(join(root, 'fuwa-web', lock)), false);
+  const playback = join(koe, 'src/vido/playback.ts');
+  writeFileSync(playback, '// local work');
+  assert.throws(() => planSite(koe, 'koe-web'), /local edits.+playback\.ts/);
+  assert.equal(read(playback), '// local work');
 });
 
 test('a local edit aborts the whole batch before any site changes', t => {

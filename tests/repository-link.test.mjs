@@ -6,7 +6,7 @@ import { RepositoryLink } from '../product-ui/RepositoryLink.ts';
 import { sourcesFor } from '../scripts/sync-product-ui.mjs';
 
 test('every product ships both the repository markup and its stylesheet', () => {
-  for (const site of ['force-web', 'mimi-web', 'kiri-web', 'meow-web', 'fuwa-web', 'koma']) {
+  for (const site of ['force-web', 'mimi-web', 'kiri-web', 'meow-web', 'fuwa-web', 'koe-web', 'koma']) {
     for (const file of ['RepositoryLink.ts', 'repository-link.css']) {
       assert.equal(sourcesFor(site)[file], (site === 'koma' ? 'src/client/shared/' : 'src/') + file);
     }

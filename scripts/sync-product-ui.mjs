@@ -38,7 +38,7 @@ export function sourcesFor(site) {
   if (site !== 'force-web') {
     for (const name of ['LocalePostcard.tsx', 'postcard.css']) paths[name] = src + name;
   }
-  if (['fuwa-web', 'kiri-web', 'meow-web'].includes(site)) {
+  if (['fuwa-web', 'kiri-web', 'koe-web', 'meow-web'].includes(site)) {
     for (const name of ['Player.tsx', 'playback.ts', 'Player.css', 'LICENSE', 'SOURCE.md'])
       paths['vido/' + name] = src + 'vido/' + name;
   }

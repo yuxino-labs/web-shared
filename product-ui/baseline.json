@@ -40,6 +40,24 @@
       "index.html#first-paint": "4dc501d66cd78903b81b1a53459d0432939728c537bbe9ffab55ab81521cb352"
     }
   },
+  "koe-web": {
+    "revision": "515d5a5ea4395b6348f7afe75111a4266e8ded70",
+    "files": {
+      "src/family.css": "5813c720bfe2549a6c1230833845cfecb90880ea7590707e62db2aff22e62295",
+      "public/appearance.js": "eaf1dbc57d99086a34063a973c644bd53f03f62b18b06c11f46e86a50506d2f2",
+      "src/appearance.css": "b2614e045fe124359e3b6d139e2110f643098d0cdbbfc9fd634c83b5c45b921a",
+      "src/RepositoryLink.ts": "d8ac31d9300a60780f97ed05c203a0a679b3a67876344a01c36b3351d6ea9e55",
+      "src/repository-link.css": "b02d26fa599d001a871531165815734214d01c2c0844303c4e1a1290dce4e9c1",
+      "src/LocalePostcard.tsx": "91b177e7e43a02633595e2b80c310dd22658c37def4b202dfdabf381a58c93d3",
+      "src/postcard.css": "a9d4c3fbcfdb4585e34bb77d321776a0399b3c9a4c76088ffd353201895a92bf",
+      "src/vido/Player.tsx": "ac30f2f1bbe6c50714b44cba795539712f25267df1cb214f30ec536ae97b5b31",
+      "src/vido/playback.ts": "24cbfab9f1074e02a59c2fdc88fc10d14edf09f90f62ff8c2e93b86a17366acc",
+      "src/vido/Player.css": "dd6b9c812a5342a11d914dde40fb0eb3d32bc1e865b7fe514942f1e774770846",
+      "src/vido/LICENSE": "9cf8fd93b49ce446af4aecac1dacecf6155623247d5fafbfb40a987a9828e559",
+      "src/vido/SOURCE.md": "020288f9ce1d13d27ac5345fc3bdc9cceeb01d9d2d29b9062fe7d3fd4cf1a7b9",
+      "index.html#first-paint": "4dc501d66cd78903b81b1a53459d0432939728c537bbe9ffab55ab81521cb352"
+    }
+  },
   "meow-web": {
     "revision": "e94eda23e96ae8371f82f7d9411d2f5c70f1e982",
     "files": {
