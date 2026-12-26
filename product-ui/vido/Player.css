@@ -65,21 +65,14 @@
   inset: auto 0 0;
   padding: 0 11px 5px;
   box-sizing: border-box;
-  background: linear-gradient(#090a11c4, #07070bf5);
+  /* Native captions sit on the very last row of pixels above this bar. */
+  background: linear-gradient(#111219, #090a0f);
   font:
     500 13px/1 -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
   color: white;
-}
-.vido .vido-controls::before {
-  content: "";
-  position: absolute;
-  inset: auto 0 100%;
-  height: min(5cqw, 26px);
-  background: linear-gradient(transparent, #090a11c4);
-  pointer-events: none;
 }
 .vido .vido-rail {
   position: relative;
