@@ -70,6 +70,21 @@ node scripts/sync-product-ui.mjs --root .. --only koma --locale-only --write
 node scripts/sync-product-ui.mjs --root .. --only koma --locale-only --check
 ```
 
+## 单独接入发布信息
+
+`mimi-web`、`kiri-web`、`fuwa-web` 和 `force-web` 可单独同步 [repositoryRelease.ts](../product-ui/repositoryRelease.ts) 到 `src/`。保留各站平台清单和下载入口。按[构建与回退说明](repository-release.md)在构建时核对一次必需安装包，移除原先由访客浏览器发起的版本查询。快照不完整或过期时，链接指向对应仓库的 GitHub Latest 页面，避免承诺直接下载或标注未确认的版本。
+
+```sh
+node scripts/sync-product-ui.mjs --root .. --only fuwa-web --release-only --write
+node scripts/sync-product-ui.mjs --root .. --only fuwa-web --release-only --check
+```
+
+## 共享源码与站点格式化
+
+一份组件只在 `web-shared/product-ui` 维护。站点自己的适配、文案和品牌样式放在单独文件。各组选择性同步需要显式指定站点，一次只选一组。先预览再写入，最后按相同参数运行 `--check`。全量检查会保留已接入组件，允许锁文件的属性顺序和 JSON 缩进不同，源码仍按 LF 行尾的完整摘要核对。
+
+如果格式化器会重写同步文件，优先只格式化站点自有改动。确需配置例外时，仅在格式化步骤逐个列出已经锁定的共享源码路径，保留类型、静态检查、测试和同步校验。不要排除整个目录或关闭全站检查。要改变共享格式，先在上游修改、验证并统一同步。若本地文件已被改写，先核对差异并保留人工改动，不要手改摘要或强制覆盖。
+
 ## 单独接入产品图标
 
 [图标样式](../product-ui/product-icon.css) 只应用于标记了 `data-product-icon` 的品牌图片。页头 38px，视口不超过 840px 时为 34px，页脚固定 34px。白底和 30% 圆角与网站用的方图一致。图内已有留白，网页不再缩放或裁圆。

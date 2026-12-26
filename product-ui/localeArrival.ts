@@ -24,7 +24,7 @@ let dismiss: (() => void) | undefined;
 
 function code(value: string) {
   return typeof value === "string" && /^[a-z]{2,8}([_-][a-z0-9]{1,8})*$/i.test(value)
-    ? value.toLowerCase().replaceAll("_", "-") : "";
+    ? value.toLowerCase().replace(/_/g, "-") : "";
 }
 
 /** Call only from a manual click or change accepted by the product. Never cancels the event. */

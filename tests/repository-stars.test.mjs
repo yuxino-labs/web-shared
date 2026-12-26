@@ -505,3 +505,41 @@ test('invalid session data cannot pin a count, forge another project or block re
   await flush();
   assert.equal(f.count(), 4);
 });
+
+for (const [reason, headers, wait] of [
+  ['out-of-range reset', { 'X-RateLimit-Reset': '8640000000001' }, 60],
+  ['out-of-range delay', { 'Retry-After': '8640000000001' }, 60],
+  ['valid delay and invalid reset', { 'Retry-After': '1800', 'X-RateLimit-Reset': '8640000000001' }, 1800],
+  ['valid date and invalid reset', {
+    'Retry-After': new Date(initial + 5 * minute).toUTCString(), 'X-RateLimit-Reset': '8640000000001',
+  }, 300],
+]) {
+  test('rate-limit recovery with ' + reason, async t => {
+    const session = tab();
+    const f = fixture(t, [new Response(null, { status: 429, headers }), exact(12)], { shields: true }, session);
+    f.mount();
+    await flush();
+    assert.equal(session.getItem('repository-stars:v2:shields-until'), String(initial + wait * 1000));
+    f.advance(wait * 1000 - 1);
+    f.send('pageshow');
+    assert.equal(f.calls.length, 1);
+    f.advance(1);
+    await flush();
+    assert.equal(f.count(), 12);
+    assert.equal(f.calls.length, 2);
+  });
+}
+
+test('an old out-of-range tab deadline cannot block reads or corrupt the next cooldown', async t => {
+  const session = tab();
+  const key = 'repository-stars:v2:shields-until';
+  session.setItem(key, '8640000000001000');
+  const f = fixture(t, [new Response(null, { status: 429, headers: { 'Retry-After': '1800' } }), exact(9)], {}, session);
+  f.mount();
+  await flush();
+  assert.equal(f.calls.length, 1);
+  assert.equal(session.getItem(key), String(initial + 30 * minute));
+  f.advance(30 * minute);
+  await flush();
+  assert.equal(f.count(), 9);
+});

@@ -56,6 +56,12 @@ function endpoint(repo: string, badge: boolean) {
   return origin + "badge/dynamic/json.json?url=" + resource + "&query=%24.stargazers_count&label=stars";
 }
 
+// Safe integers extend beyond Date's range. Treat invalid headers and deadlines
+// saved by older pages alike, without capping a legitimate service cooldown.
+function validDeadline(value: number) {
+  return Number.isSafeInteger(value) && value > 0 && Number.isFinite(new Date(value).getTime()) ? value : 0;
+}
+
 function retryDeadline({ status, headers }: Response) {
   const limited = status === 403 || status === 429 || headers.get("x-ratelimit-remaining") === "0";
   const retry = headers.get("retry-after")?.trim();
@@ -63,7 +69,7 @@ function retryDeadline({ status, headers }: Response) {
   const now = Date.now();
   const retryAt = retry && /^\d+$/.test(retry) ? now + Number(retry) * 1000 : Date.parse(retry ?? "");
   const resetAt = reset && /^\d+$/.test(reset) ? Number(reset) * 1000 : 0;
-  const deadline = Math.max(Number.isSafeInteger(retryAt) ? retryAt : 0, Number.isSafeInteger(resetAt) ? resetAt : 0);
+  const deadline = Math.max(validDeadline(retryAt), validDeadline(resetAt));
   // CORS may prevent a reader from seeing either header.
   return limited && deadline <= now ? now + minute : deadline;
 }
@@ -178,14 +184,13 @@ export function createRepositoryStars(repository: string, { shields = false, sna
     } catch { /* Ignore malformed tab data. */ }
     const retry = Number(tabValue(failed));
     if (Number.isSafeInteger(retry) && retry > Date.now() && retry <= Date.now() + freshness) nextCheck = Math.max(nextCheck, retry);
-    const until = Number(tabValue(limited));
-    if (Number.isSafeInteger(until)) blockedUntil = Math.max(blockedUntil, until);
+    blockedUntil = Math.max(blockedUntil, validDeadline(Number(tabValue(limited))));
   }
   function defer(until: number) {
     if (until > Date.now() && until > blockedUntil) {
       blockedUntil = until;
-      const previous = Number(tabValue(limited));
-      saveTab(limited, String(Number.isSafeInteger(previous) ? Math.max(previous, until) : until));
+      const previous = validDeadline(Number(tabValue(limited)));
+      saveTab(limited, String(Math.max(previous, until)));
     }
   }
   function expiry() {
