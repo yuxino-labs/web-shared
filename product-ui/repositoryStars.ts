@@ -157,8 +157,9 @@ export function createRepositoryStars(repository: string, { shields = false } = 
       }
       if (signal.aborted) return;
       const at = Date.now();
-      nextCheck = at + (exact ? freshness : 30_000);
-      if (count !== null && at <= now + budget) {
+      const inTime = at <= now + budget;
+      nextCheck = at + (exact && inTime ? freshness : 30_000);
+      if (count !== null && inTime) {
         expiresAt = at + maxAge;
         publish({ count, checkedAt: new Date(at).toISOString() });
         expire();
