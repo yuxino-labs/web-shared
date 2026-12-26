@@ -31,6 +31,24 @@ npm run ui:check -- --root ..
 
 Koe 从 `515d5a5` 开始接入。该版本还没有共用文件，首次同步前用 `web-shared` 的 `5fe1612` 准备文件并在页面中留出首帧脚本位置。后续同步使用站点提交的 `product-ui.lock.json`。
 
+## 单独接入 GitHub Star
+
+[Star 数据源](../product-ui/repositoryStars.ts) 由 `mimi-web`、`tick-web`、`pyfl-web` 和 `viva-web` 分别选择接入。只同步数据源和它的锁项。首次接入必须显式选站。
+
+```sh
+node scripts/sync-product-ui.mjs --root .. --only mimi-web --stars-only --write
+node scripts/sync-product-ui.mjs --root .. --only mimi-web --stars-only --check
+```
+
+每个仓库在页面模块中创建一次数据源，供不同语言和组件复用。默认只请求 GitHub。Mimi 保留已有的 Shields 后备，缩写数字始终标注约数。继续用站点自己的链接和文案，服务端渲染和没有有效数据时只显示 GitHub。
+
+```ts
+const stars = createRepositoryStars("yuxino/mimi", { shields: true });
+const useStars = () => useSyncExternalStore(stars.subscribe, stars.getSnapshot, stars.getServerSnapshot);
+```
+
+回到前台、恢复网络或从前进后退缓存恢复时，按需检查。精确值在五分钟内复用，十五分钟后移除。请求只在可见页面启动，超时覆盖响应体，后备共享五秒总时长。切换语言时，同源标签页的 `sessionStorage` 只按仓库和来源记录下一次允许请求的时刻。禁用存储时仅在当前文档内退避。星数始终只在内存里。
+
 ## 单独接入产品图标
 
 [图标样式](../product-ui/product-icon.css) 只应用于标记了 `data-product-icon` 的品牌图片。页头 38px，视口不超过 840px 时为 34px，页脚固定 34px。白底和 30% 圆角与网站用的方图一致。图内已有留白，网页不再缩放或裁圆。

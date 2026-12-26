@@ -113,6 +113,54 @@ test('standalone icon sync checks the site name and protects pre-existing files'
   assert.equal(cli(root, '--only', 'viva-web', '--icons-only', '--check').status, 0);
 });
 
+test('Star sync requires a named site and never updates an icon or another consumer', t => {
+  const root = fixture(t, ['mimi-web', 'force-web']);
+  const site = ['--only', 'mimi-web'];
+  const folder = join(root, 'mimi-web');
+  const icon = join(folder, 'src/product-icon.css');
+  const stars = join(folder, 'src/repositoryStars.ts');
+  assert.equal(cli(root, ...site, '--write').status, 0);
+  assert.equal(existsSync(stars), false);
+  assert.notEqual(cli(root, '--stars-only', '--write').status, 0);
+  assert.notEqual(cli(root, '--only', 'force-web', '--stars-only', '--write').status, 0);
+  assert.notEqual(cli(root, ...site, '--stars-only', '--icons-only', '--write').status, 0);
+  assert.equal(cli(root, ...site, '--icons-only', '--write').status, 0);
+  const before = JSON.parse(read(join(folder, lock)));
+  const oldIcon = read(icon);
+  writeFileSync(icon, '/* independent work */');
+  assert.equal(cli(root, ...site, '--stars-only', '--write').status, 0);
+  assert.equal(read(icon), '/* independent work */');
+  assert.equal(read(stars), read('product-ui/repositoryStars.ts'));
+  before.files['src/repositoryStars.ts'] = sha(read(stars));
+  assert.deepEqual(JSON.parse(read(join(folder, lock))), before);
+  assert.equal(cli(root, ...site, '--stars-only', '--check').status, 0);
+  writeFileSync(icon, oldIcon);
+  assert.equal(cli(root, ...site, '--check').status, 0);
+  writeFileSync(stars, '// work in progress');
+  assert.equal(cli(root, ...site, '--icons-only', '--check').status, 0);
+  assert.notEqual(cli(root, ...site, '--stars-only', '--write').status, 0);
+  assert.notEqual(cli(root, ...site, '--write').status, 0);
+  assert.equal(read(stars), '// work in progress');
+});
+
+test('sites that only adopt the Star source can opt in independently of the full UI', t => {
+  const root = fixture(t, []);
+  for (const site of ['tick-web', 'viva-web', 'pyfl-web']) {
+    const folder = join(root, site);
+    mkdirSync(join(folder, 'src'), { recursive: true });
+    writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: site }));
+    const args = ['--only', site, '--stars-only'];
+    const stars = join(folder, 'src/repositoryStars.ts');
+    writeFileSync(stars, '// never overwrite this file');
+    assert.notEqual(cli(root, ...args, '--write').status, 0);
+    assert.equal(read(stars), '// never overwrite this file');
+    rmSync(stars);
+    assert.equal(cli(root, ...args, '--write').status, 0);
+    assert.equal(cli(root, ...args, '--check').status, 0);
+    assert.deepEqual(Object.keys(JSON.parse(read(join(folder, lock))).files), ['src/repositoryStars.ts']);
+  }
+});
+
 test('seven pinned consumers can sync without packages, network, or a running server', t => {
   assert.equal(sites.length, 7);
   const root = fixture(t, sites);

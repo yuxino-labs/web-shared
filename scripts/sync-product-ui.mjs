@@ -9,6 +9,7 @@ const here = fileURLToPath(import.meta.url);
 const sourceDir = resolve(dirname(here), '../product-ui');
 const initial = JSON.parse(readFileSync(join(sourceDir, 'baseline.json'), 'utf8'));
 const iconSites = new Set([...Object.keys(initial), 'viva-web', 'tick-web', 'vido-web', 'pyfl-web', 'osu-web']);
+const starSites = new Set(['mimi-web', 'tick-web', 'pyfl-web', 'viva-web']);
 const lockName = 'product-ui.lock.json';
 const headKey = 'index.html#first-paint';
 const normalize = text => text.replaceAll('\r\n', '\n');
@@ -70,9 +71,12 @@ function headFragment(html, cssPath) {
   return { start, end, value: html.slice(start, end) };
 }
 
-export function planSite(directory, site, { iconsOnly = false } = {}) {
+export function planSite(directory, site, { iconsOnly = false, starsOnly = false } = {}) {
+  if (iconsOnly && starsOnly) throw Error('Choose one component per selective sync.');
+  if (starsOnly && !starSites.has(site)) throw Error('Unsupported Star consumer: ' + site);
+  const selective = iconsOnly || starsOnly;
   if (!iconSites.has(site)) throw Error('Unknown website: ' + site);
-  const paths = iconsOnly ? {} : sourcesFor(site);
+  const paths = selective ? {} : sourcesFor(site);
   const root = realpathSync(directory);
   if (JSON.parse(safeFile(root, 'package.json')).name !== site) throw Error('Package mismatch: ' + root);
   const lock = safeFile(root, lockName, true);
@@ -81,7 +85,7 @@ export function planSite(directory, site, { iconsOnly = false } = {}) {
     throw Error('Unsupported lock: ' + join(root, lockName));
 
   const changes = [];
-  const files = iconsOnly ? { ...old.files } : {};
+  const files = selective ? { ...old.files } : {};
   function queue(name, before, after, key = name) {
     const current = before === null ? undefined : digest(before);
     files[key] = digest(after);
@@ -96,7 +100,7 @@ export function planSite(directory, site, { iconsOnly = false } = {}) {
     if (queue(path, before, expected)) changes.push({ root, path, before, after: expected });
   }
 
-  if (!iconsOnly) {
+  if (!selective) {
     const html = safeFile(root, 'index.html');
     const head = headFragment(html, paths['appearance.css']);
     const expectedHead = '\n' + read(join(sourceDir, 'first-paint.html')).trimEnd() + '\n    ';
@@ -105,13 +109,16 @@ export function planSite(directory, site, { iconsOnly = false } = {}) {
       changes.push({ root, path: 'index.html', before: html, after });
     }
   }
-  // Never introduce icon CSS on an ordinary sync. After opt-in, retain its lock entry.
-  const icon = site === 'koma' ? 'src/client/styles/product-icon.css' : 'src/product-icon.css';
-  if (iconsOnly || Object.hasOwn(old.files, icon)) {
-    const before = safeFile(root, icon, true);
-    const after = read(join(sourceDir, 'product-icon.css'));
-    if (queue(icon, before, after)) changes.push({ root, path: icon, before, after });
+  // A selective sync must never update an unrelated component. Ordinary syncs
+  // maintain optional components only after the consumer has opted in.
+  function optional(name, path, selected) {
+    if (!selected && (selective || !Object.hasOwn(old.files, path))) return;
+    const before = safeFile(root, path, true);
+    const after = read(join(sourceDir, name));
+    if (queue(path, before, after)) changes.push({ root, path, before, after });
   }
+  optional('product-icon.css', site === 'koma' ? 'src/client/styles/product-icon.css' : 'src/product-icon.css', iconsOnly);
+  if (starSites.has(site)) optional('repositoryStars.ts', 'src/repositoryStars.ts', starsOnly);
   const updated = JSON.stringify({ schema: 1, site, files }, null, 2) + '\n';
   if (lock !== updated) changes.push({ root, path: lockName, before: lock, after: updated });
   return { site, changes };
@@ -136,23 +143,26 @@ export function synchronize(plans) {
 }
 
 function main(args) {
-  const usage = 'node scripts/sync-product-ui.mjs [--root DIR] [--only PACKAGE] [--icons-only] [--check | --write]';
+  const usage = 'node scripts/sync-product-ui.mjs [--root DIR] [--only PACKAGE] [--icons-only | --stars-only] [--check | --write]';
   if (args.includes('--help')) return console.log(usage);
   let root = resolve(sourceDir, '../..');
   let mode = 'preview';
   let iconsOnly = false;
+  let starsOnly = false;
   const only = new Set();
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--root' && args[i + 1]) root = resolve(args[++i]);
     else if (arg === '--only' && args[i + 1]) only.add(args[++i]);
     else if (arg === '--icons-only') iconsOnly = true;
+    else if (arg === '--stars-only') starsOnly = true;
     else if (mode === 'preview' && ['--check', '--write'].includes(arg)) mode = arg;
     else throw Error(usage);
   }
+  if (starsOnly && !only.size) throw Error('--stars-only requires explicit --only PACKAGE');
   if (iconsOnly && !only.size) throw Error('--icons-only requires explicit --only PACKAGE');
   const sites = only.size ? [...only] : Object.keys(initial);
-  const plans = sites.map(site => planSite(join(root, site), site, { iconsOnly }));
+  const plans = sites.map(site => planSite(join(root, site), site, { iconsOnly, starsOnly }));
   for (const { site, changes } of plans) {
     console.log(site + ': ' + (changes.length ? changes.map(c => c.path).join(', ') : 'current'));
   }
