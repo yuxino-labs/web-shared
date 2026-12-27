@@ -33,7 +33,7 @@ Koe 从 `515d5a5` 开始接入。该版本还没有共用文件，首次同步�
 
 ## 单独接入 GitHub Star
 
-上表七站和 `tick-web`、`pyfl-web`、`viva-web`、`vido-web` 可选用同一套页头。一次同步链接、样式和[数据源](../product-ui/repositoryStars.ts)，每份文件的摘要都写入站点锁。Koma 的目录为 `src/client/shared/`，其余为 `src/`。Kiri 和 Force 已有自己的同名模块，共享数据源在这两站命名为 `productStars.ts`，保留原文件。
+上表七站和 `tick-web`、`pyfl-web`、`viva-web`、`vido-web`、`osu-web` 可选用同一套页头。一次同步链接、样式和[数据源](../product-ui/repositoryStars.ts)，每份文件的摘要都写入站点锁。Koma 的目录为 `src/client/shared/`，其余为 `src/`。Kiri 和 Force 已有自己的同名模块，共享数据源在这两站命名为 `productStars.ts`，保留原文件。
 
 ```sh
 node scripts/sync-product-ui.mjs --root .. --only mimi-web --stars-only --write

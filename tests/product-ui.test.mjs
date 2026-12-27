@@ -123,7 +123,9 @@ test('Star sync requires a named site and never updates an icon or another consu
   assert.equal(cli(root, ...site, '--write').status, 0);
   assert.equal(existsSync(stars), false);
   assert.notEqual(cli(root, '--stars-only', '--write').status, 0);
+  // A registered site must still exist in this checkout.
   assert.notEqual(cli(root, '--only', 'osu-web', '--stars-only', '--write').status, 0);
+  assert.match(cli(root, '--only', 'unknown-web', '--stars-only', '--write').stderr, /Unsupported product consumer/);
   assert.notEqual(cli(root, ...site, '--stars-only', '--icons-only', '--write').status, 0);
   assert.equal(cli(root, ...site, '--icons-only', '--write').status, 0);
   const before = JSON.parse(read(join(folder, lock)));
@@ -293,7 +295,7 @@ test('first paint and hydrated theme agree for saved choices, OS changes and blo
 test('all named public sites receive identical Stars and an independent optional locale pair', t => {
   const root = fixture(t, sites);
   const targets = Object.keys(starRepositories);
-  assert.deepEqual(targets.slice().sort(), [...sites, 'viva-web', 'tick-web', 'pyfl-web', 'vido-web'].sort());
+  assert.deepEqual(targets.slice().sort(), [...sites, 'viva-web', 'tick-web', 'pyfl-web', 'vido-web', 'osu-web'].sort());
   const folders = targets.map(site => {
     const folder = join(root, site);
     const src = site === 'koma' ? 'src/client/shared/' : 'src/';
