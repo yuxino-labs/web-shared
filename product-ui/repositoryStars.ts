@@ -11,6 +11,7 @@ export const starRepositories = {
   "tick-web": "yuxino/Tick",
   "pyfl-web": "yuxino/Pyfl",
   "vido-web": "yuxino/Vido",
+  "osu-web": "yuxino/Osu",
 } as const;
 
 export type StarObservation = {

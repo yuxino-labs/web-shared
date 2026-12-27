@@ -289,11 +289,12 @@ test('disabled session storage falls back to an in-memory cooldown without touch
   assert.equal(session.values.size, 0);
 });
 
-test('eleven fixed public repositories use the matching dynamic endpoint, never a browser GitHub API call', async t => {
-  const f = fixture(t, Array.from({ length: 11 }, (_, i) => exact(i)));
+test('twelve fixed public repositories use the matching dynamic endpoint, never a browser GitHub API call', async t => {
+  const f = fixture(t, Array.from({ length: 12 }, (_, i) => exact(i)));
   const repos = Object.values(starRepositories);
-  assert.equal(new Set(repos).size, 11);
+  assert.equal(new Set(repos).size, 12);
   assert.equal(starRepositories['meow-web'], 'yuxino/Hachime');
+  assert.equal(starRepositories['osu-web'], 'yuxino/Osu');
   for (const [i, repo] of repos.entries()) {
     const store = createRepositoryStars(repo.toLowerCase());
     const stop = store.subscribe(() => {});
@@ -310,7 +311,7 @@ test('eleven fixed public repositories use the matching dynamic endpoint, never 
   for (const repo of ['../repo', 'yuxino/Private', 'other/Mimi', 'yuxino/Mimi?user=foo']) {
     assert.throws(() => createRepositoryStars(repo));
   }
-  assert.equal(f.calls.length, 11);
+  assert.equal(f.calls.length, 12);
 });
 
 test('rejects wrong labels, wrong repositories, unsafe numbers, approximations and errors from the primary', async t => {
