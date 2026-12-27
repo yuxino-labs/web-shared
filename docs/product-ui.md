@@ -87,7 +87,7 @@ node scripts/sync-product-ui.mjs --root .. --only fuwa-web --release-only --chec
 
 ## 单独接入产品图标
 
-[图标样式](../product-ui/product-icon.css) 只应用于标记了 `data-product-icon` 的品牌图片。页头 38px，视口不超过 840px 时为 34px，页脚固定 34px。白底和 30% 圆角与网站用的方图一致。图内已有留白，网页不再缩放或裁圆。
+[图标样式](../product-ui/product-icon.css) 只应用于标记了 `data-product-icon` 的品牌图片。页头 38px，视口不超过 840px 时为 34px，页脚固定 34px。用人物原稿的透明轮廓，保留白衣、发丝和画内装饰。图片及外层容器都不铺底、不描边、不加阴影、不裁圆。同步后在浅深主题检查实际像素，避免把原生图标的白底圆角板带到网站。
 
 可以在上表中的站点，以及 `viva-web`、`tick-web`、`vido-web`、`pyfl-web`、`osu-web` 单独同步图标样式。必须明确指定 `--only`。第一次同步只新增样式和对应的锁文件记录，保留其他文件的原有校验值。已接入的站点在常规全量同步时也会检查该样式。
 

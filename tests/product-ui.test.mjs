@@ -48,6 +48,15 @@ function fixture(t, packages) {
 const cli = (root, ...args) => spawnSync(process.execPath,
   ['scripts/sync-product-ui.mjs', '--root', root, ...args], { encoding: 'utf8' });
 
+test('product marks keep their artwork alpha on light and dark surfaces', () => {
+  const css = read('product-ui/product-icon.css');
+  assert.match(css, /background: transparent;/);
+  assert.match(css, /border-radius: 0;/);
+  assert.match(css, /box-shadow: none;/);
+  assert.match(css, /border: 0;/);
+  assert.doesNotMatch(css, /background(?:-color)?: (?!transparent;)|border-radius: (?!0;)/);
+});
+
 test('icons are opt-in and do not rewrite divergent language or media files', t => {
   const root = fixture(t, ['koe-web']);
   const folder = join(root, 'koe-web');
