@@ -1,7 +1,7 @@
 # Local development with pnpm
 
 Run these commands from the repository root with Node.js 24 and Corepack.
-The packageManager field selects pnpm 10.33.2.
+The packageManager field selects pnpm 12.31.0.
 
 ```sh
 corepack pnpm install --frozen-lockfile --strict-peer-dependencies
