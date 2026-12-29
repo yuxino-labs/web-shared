@@ -67,5 +67,5 @@
   },
   "author": "yuxino <nbsawz@gmail.com>",
   "license": "MIT",
-  "packageManager": "pnpm@10.33.2"
+  "packageManager": "pnpm@12.31.0"
 }
